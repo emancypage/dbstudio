@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { X, Copy, Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { QueryResult } from '@shared/types'
+import type { QueryResult, DbType } from '@shared/types'
+import { quoteIdent, sqlLiteral } from '../../lib/sqlDialect'
 
 const ROW_H = 25
 const OVERSCAN = 20
@@ -21,6 +22,7 @@ interface Props {
   onPageChange?: (page: number) => void
   selectable?: boolean
   tableName?: string
+  dbType?: DbType
   onOpenSql?: (sql: string) => void
   onFilterByValue?: (col: string, value: unknown) => void
 }
@@ -73,14 +75,6 @@ function toDateInputValue(val: unknown): string {
 
 function escHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-}
-
-function sqlLiteral(v: unknown): string {
-  if (v == null) return 'NULL'
-  if (typeof v === 'boolean') return v ? '1' : '0'
-  if (typeof v === 'number') return String(v)
-  if (v instanceof Date) return `'${v.toISOString().slice(0, 19).replace('T', ' ')}'`
-  return `'${String(v).replace(/'/g, "''")}'`
 }
 
 // ─── JSON raw viewer ───────────────────────────────────────────────────────
@@ -520,7 +514,7 @@ function InlineEditCell({
 
 // ─── Main ──────────────────────────────────────────────────────────────────
 
-export default function ResultsGrid({ result, error, loading, editMode, pkCols = [], pendingEdits, onCellChange, onRevertCell, page = 0, totalRows, pageSize = 10000, onPageChange, selectable, tableName, onOpenSql, onFilterByValue }: Props) {
+export default function ResultsGrid({ result, error, loading, editMode, pkCols = [], pendingEdits, onCellChange, onRevertCell, page = 0, totalRows, pageSize = 10000, onPageChange, selectable, tableName, dbType = 'mysql', onOpenSql, onFilterByValue }: Props) {
   const { t } = useTranslation()
   const [activeCell, setActiveCell] = useState<CellInfo | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -602,10 +596,10 @@ export default function ResultsGrid({ result, error, loading, editMode, pkCols =
   function copyAsSqlInsert() {
     if (!result) return
     const rows = getSelectedData()
-    const tbl = tableName ? `\`${tableName}\`` : '`table`'
-    const cols = result.columns.map(c => `\`${c}\``).join(', ')
+    const tbl = tableName ? quoteIdent(tableName, dbType) : quoteIdent('table', dbType)
+    const cols = result.columns.map(c => quoteIdent(c, dbType)).join(', ')
     const values = rows.map(row =>
-      `(${result.columns.map(col => sqlLiteral(row[col])).join(', ')})`
+      `(${result.columns.map(col => sqlLiteral(row[col], dbType)).join(', ')})`
     ).join(',\n')
     navigator.clipboard.writeText(`INSERT INTO ${tbl} (${cols})\nVALUES\n${values};`)
   }
@@ -662,17 +656,17 @@ export default function ResultsGrid({ result, error, loading, editMode, pkCols =
   function copyColumnForIn(col: string) {
     if (!result) return
     const rows = getSelectedData()
-    const literals = rows.map(row => sqlLiteral(row[col]))
+    const literals = rows.map(row => sqlLiteral(row[col], dbType))
     navigator.clipboard.writeText(literals.join(', '))
   }
 
   function generateInsertSql(): string {
     if (!result) return ''
     const rows = getSelectedData()
-    const tbl = tableName ? `\`${tableName}\`` : '`table`'
-    const cols = result.columns.map(c => `\`${c}\``).join(', ')
+    const tbl = tableName ? quoteIdent(tableName, dbType) : quoteIdent('table', dbType)
+    const cols = result.columns.map(c => quoteIdent(c, dbType)).join(', ')
     const values = rows.map(row =>
-      `  (${result.columns.map(col => sqlLiteral(row[col])).join(', ')})`
+      `  (${result.columns.map(col => sqlLiteral(row[col], dbType)).join(', ')})`
     ).join(',\n')
     return `INSERT INTO ${tbl} (${cols})\nVALUES\n${values};`
   }
@@ -680,14 +674,14 @@ export default function ResultsGrid({ result, error, loading, editMode, pkCols =
   function generateDeleteSql(): string {
     if (!result || !tableName) return ''
     const rows = getSelectedData()
-    const tbl = `\`${tableName}\``
+    const tbl = quoteIdent(tableName, dbType)
     if (pkCols.length === 1) {
       const pk = pkCols[0]
-      const vals = rows.map(row => sqlLiteral(row[pk])).join(', ')
-      return `DELETE FROM ${tbl}\nWHERE \`${pk}\` IN (${vals});`
+      const vals = rows.map(row => sqlLiteral(row[pk], dbType)).join(', ')
+      return `DELETE FROM ${tbl}\nWHERE ${quoteIdent(pk, dbType)} IN (${vals});`
     }
     const conditions = rows.map(row =>
-      '(' + pkCols.map(pk => `\`${pk}\` = ${sqlLiteral(row[pk])}`).join(' AND ') + ')'
+      '(' + pkCols.map(pk => `${quoteIdent(pk, dbType)} = ${sqlLiteral(row[pk], dbType)}`).join(' AND ') + ')'
     ).join('\n   OR ')
     return `DELETE FROM ${tbl}\nWHERE ${conditions};`
   }

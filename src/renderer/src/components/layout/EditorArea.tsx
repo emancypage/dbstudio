@@ -12,7 +12,8 @@ import NewScriptModal from '@renderer/components/scripts/NewScriptModal'
 import QueryLogPanel from './QueryLogPanel'
 import TableViewer from '@renderer/components/table/TableViewer'
 import SchemaDiagramPanel from '@renderer/components/schema/diagram/SchemaDiagramPanel'
-import type { QueryResult, ScriptFile, ScriptVersion } from '@shared/types'
+import type { QueryResult, ScriptFile, ScriptVersion, DbType } from '@shared/types'
+import { quoteIdent, supportsUpdateLimit } from '@renderer/lib/sqlDialect'
 import type * as Monaco from 'monaco-editor'
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -207,15 +208,17 @@ function parseEditableTable(sql: string): string | null {
   return m ? m[1] : null
 }
 
-function sqlLiteral(val: unknown): string {
+function sqlLiteral(val: unknown, dbType: DbType = 'mysql'): string {
   if (val === null || val === undefined) return 'NULL'
-  if (typeof val === 'boolean') return val ? '1' : '0'
+  if (typeof val === 'boolean') return dbType === 'postgres' ? (val ? 'TRUE' : 'FALSE') : (val ? '1' : '0')
   if (typeof val === 'number' || typeof val === 'bigint') return String(val)
   if (val instanceof Date) {
     const pad = (n: number) => String(n).padStart(2, '0')
     return `'${val.getFullYear()}-${pad(val.getMonth() + 1)}-${pad(val.getDate())} ${pad(val.getHours())}:${pad(val.getMinutes())}:${pad(val.getSeconds())}'`
   }
-  return `'${String(val).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
+  // MySQL uses backslash escaping; Postgres/SQLite use SQL-standard doubled quotes.
+  if (dbType === 'mysql') return `'${String(val).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
+  return `'${String(val).replace(/'/g, "''")}'`
 }
 
 // ── Props ────────────────────────────────────────────────────────────────────
@@ -251,6 +254,7 @@ export default function EditorArea({
 }: Props) {
   const { t } = useTranslation()
   const { connections, activeConnectionId, activeDatabases, activeDatabase, setActiveDatabase, lostConnectionIds, reconnect } = useConnections()
+  const dbType: DbType = connections.find((c) => c.id === activeConnectionId)?.type ?? 'mysql'
   const { createScript } = useScripts()
   const { monacoTheme, editorFontSize, safeMode, setSafeMode } = useSettings()
   const [tabs, setTabs] = useState<Tab[]>(() => {
@@ -694,23 +698,24 @@ export default function EditorArea({
       if (!originalRow) continue
 
       const setClause = Object.entries(edits)
-        .map(([col, val]) => `\`${col}\` = ${sqlLiteral(val)}`)
+        .map(([col, val]) => `${quoteIdent(col, dbType)} = ${sqlLiteral(val, dbType)}`)
         .join(', ')
 
       let whereClause: string
       if (pkCols.length > 0) {
         whereClause = pkCols
-          .map((pk) => `\`${pk}\` = ${sqlLiteral(originalRow[pk])}`)
+          .map((pk) => `${quoteIdent(pk, dbType)} = ${sqlLiteral(originalRow[pk], dbType)}`)
           .join(' AND ')
       } else {
         const conditions = Object.entries(originalRow)
           .filter(([, v]) => v !== null && v !== undefined)
-          .map(([col, v]) => `\`${col}\` = ${sqlLiteral(v)}`)
+          .map(([col, v]) => `${quoteIdent(col, dbType)} = ${sqlLiteral(v, dbType)}`)
           .join(' AND ')
         whereClause = conditions || '1=0'
       }
 
-      sqls.push(`UPDATE \`${editableTable}\` SET ${setClause} WHERE ${whereClause} LIMIT 1`)
+      const limitClause = supportsUpdateLimit(dbType) ? ' LIMIT 1' : ''
+      sqls.push(`UPDATE ${quoteIdent(editableTable, dbType)} SET ${setClause} WHERE ${whereClause}${limitClause}`)
     }
     if (sqls.length === 0) return
 
@@ -726,7 +731,7 @@ export default function EditorArea({
       const errorMsg = e instanceof Error ? e.message : String(e)
       setTabResults((prev) => ({ ...prev, [activeTabId]: { loading: false, error: errorMsg } }))
     }
-  }, [activeConnectionId, activeDatabase, activeResult, activeTabId, editableTable, pkCols, pendingEdits, executeQuery])
+  }, [activeConnectionId, activeDatabase, activeResult, activeTabId, editableTable, pkCols, pendingEdits, executeQuery, dbType])
 
   // ── Open diff tab ─────────────────────────────────────────────────────────
 
@@ -1187,6 +1192,7 @@ export default function EditorArea({
                     totalRows={activeResult?.totalRows}
                     pageSize={PAGE_SIZE}
                     onPageChange={activeResult?.originalSql ? executeQueryPage : undefined}
+                    dbType={dbType}
                   />
                 </div>
               )}

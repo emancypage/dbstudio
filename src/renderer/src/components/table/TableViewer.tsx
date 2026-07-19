@@ -5,8 +5,10 @@ import {
   ExternalLink, ArrowRight,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { ColumnInfo, IndexInfo, ForeignKeyInfo, QueryResult } from '@shared/types'
+import type { ColumnInfo, IndexInfo, ForeignKeyInfo, QueryResult, DbType } from '@shared/types'
 import ResultsGrid from '../results/ResultsGrid'
+import { useConnections } from '../../context/ConnectionsContext'
+import { quoteIdent, sqlLiteral, supportsUpdateLimit } from '../../lib/sqlDialect'
 
 interface Props {
   connectionId: string
@@ -29,14 +31,6 @@ const TABS: { k: TabKey; labelKey: string }[] = [
   { k: 'fk', labelKey: 'tableViewer.foreignKeys' },
   { k: 'ddl', labelKey: 'tableViewer.ddl' },
 ]
-
-function sqlLiteral(v: unknown): string {
-  if (v == null) return 'NULL'
-  if (typeof v === 'boolean') return v ? '1' : '0'
-  if (typeof v === 'number') return String(v)
-  if (v instanceof Date) return `'${v.toISOString().slice(0, 19).replace('T', ' ')}'`
-  return `'${String(v).replace(/'/g, "''")}'`
-}
 
 function declEdit(n: number, t: (key: string, opts?: Record<string, unknown>) => string): string {
   return t('tableViewer.editCount', { count: n })
@@ -350,6 +344,7 @@ interface DataTabProps {
   connectionId: string
   database: string
   table: string
+  dbType: DbType
   pkCols: string[]
   isProtected: boolean
   pendingEdits: PendingEdits
@@ -366,7 +361,7 @@ interface DataTabProps {
 }
 
 function DataTab({
-  connectionId, database, table, pkCols,
+  connectionId, database, table, dbType, pkCols,
   isProtected, pendingEdits, refreshTrigger,
   initialWhereClause = '', initialOrderBy = '', initialLimit = 200,
   onCellChange, onRevertCell, onResultChange, onFilterStateChange, onSave, onOpenSql,
@@ -390,7 +385,7 @@ function DataTab({
     setLoading(true)
     setError(undefined)
     try {
-      const quotedTbl = `\`${table.replace(/`/g, '')}\``
+      const quotedTbl = quoteIdent(table, dbType)
       let sql = `SELECT * FROM ${quotedTbl}`
       if (whereClause.trim()) sql += ` WHERE ${whereClause}`
       if (orderBy.trim()) sql += ` ORDER BY ${orderBy}`
@@ -404,11 +399,11 @@ function DataTab({
     } finally {
       setLoading(false)
     }
-  }, [connectionId, database, table, whereClause, orderBy, limit, page, onResultChange])
+  }, [connectionId, database, table, dbType, whereClause, orderBy, limit, page, onResultChange])
 
   const runCount = useCallback(async () => {
     try {
-      const quotedTbl = `\`${table.replace(/`/g, '')}\``
+      const quotedTbl = quoteIdent(table, dbType)
       let sql = `SELECT COUNT(*) FROM ${quotedTbl}`
       if (whereClause.trim()) sql += ` WHERE ${whereClause}`
       const r = await window.api.query.execute(connectionId, database, sql, '', undefined, true)
@@ -417,7 +412,7 @@ function DataTab({
     } catch {
       setTotalCount(null)
     }
-  }, [connectionId, database, table, whereClause])
+  }, [connectionId, database, table, dbType, whereClause])
 
   const runQueryWithWhere = useCallback(async (newWhere: string) => {
     setWhereClause(newWhere)
@@ -425,7 +420,7 @@ function DataTab({
     setLoading(true)
     setError(undefined)
     try {
-      const quotedTbl = `\`${table.replace(/`/g, '')}\``
+      const quotedTbl = quoteIdent(table, dbType)
       let sql = `SELECT * FROM ${quotedTbl}`
       if (newWhere.trim()) sql += ` WHERE ${newWhere}`
       if (orderBy.trim()) sql += ` ORDER BY ${orderBy}`
@@ -439,7 +434,7 @@ function DataTab({
     } finally {
       setLoading(false)
     }
-  }, [connectionId, database, table, orderBy, limit, onResultChange])
+  }, [connectionId, database, table, dbType, orderBy, limit, onResultChange])
 
   useEffect(() => { runQueryRef.current = runQuery }, [runQuery])
   useEffect(() => { runCountRef.current = runCount }, [runCount])
@@ -590,15 +585,12 @@ function DataTab({
           onRevertCell={onRevertCell}
           selectable={true}
           tableName={table}
+          dbType={dbType}
           onFilterByValue={(col, value) => {
-            const sqlVal = value == null ? null
-              : typeof value === 'string' ? `'${value.replace(/'/g, "''")}'`
-              : value instanceof Date ? `'${(value as Date).toISOString().slice(0, 19).replace('T', ' ')}'`
-              : typeof value === 'boolean' ? (value ? '1' : '0')
-              : String(value)
-            const expr = sqlVal == null
-              ? `\`${col}\` IS NULL`
-              : `\`${col}\` = ${sqlVal}`
+            const qCol = quoteIdent(col, dbType)
+            const expr = value == null
+              ? `${qCol} IS NULL`
+              : `${qCol} = ${sqlLiteral(value, dbType)}`
             runQueryWithWhere(expr)
           }}
           onOpenSql={onOpenSql}
@@ -681,9 +673,10 @@ function IndexesTab({ indexes }: { indexes: IndexInfo[] }) {
 
 // ── Foreign Keys tab ────────────────────────────────────────────────────────
 
-function ForeignKeysTab({ fks, table, onNavigateToTable }: {
+function ForeignKeysTab({ fks, table, dbType, onNavigateToTable }: {
   fks: ForeignKeyInfo[]
   table: string
+  dbType: DbType
   onNavigateToTable?: (table: string) => void
 }) {
   const { t } = useTranslation()
@@ -774,9 +767,9 @@ function ForeignKeysTab({ fks, table, onNavigateToTable }: {
                           <ExternalLink size={11} />{t('tableViewer.openTable', { table: fk.refTable })}
                         </button>
                         <button onClick={() => {
-                          const cols = fk.columns.map((c) => `\`${c}\``).join(', ')
-                          const refCols = fk.refColumns.map((c) => `\`${c}\``).join(', ')
-                          navigator.clipboard.writeText(`SELECT t.*, r.*\nFROM \`${table}\` t\nJOIN \`${fk.refTable}\` r ON r.${refCols} = t.${cols}\nLIMIT 100;`)
+                          const cols = fk.columns.map((c) => quoteIdent(c, dbType)).join(', ')
+                          const refCols = fk.refColumns.map((c) => quoteIdent(c, dbType)).join(', ')
+                          navigator.clipboard.writeText(`SELECT t.*, r.*\nFROM ${quoteIdent(table, dbType)} t\nJOIN ${quoteIdent(fk.refTable, dbType)} r ON r.${refCols} = t.${cols}\nLIMIT 100;`)
                         }}
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-vs-border text-[11px] text-vs-textDim hover:border-vs-accent hover:text-vs-accent transition-colors">
                           <Copy size={11} />{t('tableViewer.copyJoinSQL')}
@@ -801,8 +794,8 @@ function ForeignKeysTab({ fks, table, onNavigateToTable }: {
 
 // ── DDL tab ─────────────────────────────────────────────────────────────────
 
-function DdlTab({ ddl, database, table, onOpenInEditor }: {
-  ddl: string; database: string; table: string
+function DdlTab({ ddl, database, table, dbType, onOpenInEditor }: {
+  ddl: string; database: string; table: string; dbType: DbType
   onOpenInEditor?: (sql: string) => void
 }) {
   const { t } = useTranslation()
@@ -833,10 +826,14 @@ function DdlTab({ ddl, database, table, onOpenInEditor }: {
   }
 
   const [ddlMode, setDdlMode] = useState<'CREATE' | 'ALTER' | 'DROP'>('CREATE')
+  const qualified = `${quoteIdent(database, dbType)}.${quoteIdent(table, dbType)}`
+  const alterExample = dbType === 'mysql'
+    ? `-- ALTER TABLE ${quoteIdent(table, dbType)} example:\nALTER TABLE ${qualified}\n  ADD COLUMN new_col VARCHAR(255) NULL,\n  DROP COLUMN old_col,\n  ADD INDEX idx_name (col_name);`
+    : `-- ALTER TABLE ${quoteIdent(table, dbType)} example:\nALTER TABLE ${qualified}\n  ADD COLUMN new_col VARCHAR(255),\n  DROP COLUMN old_col;\nCREATE INDEX idx_name ON ${qualified} (col_name);`
   const displaySql = ddlMode === 'CREATE' ? ddl
     : ddlMode === 'ALTER'
-      ? `-- ALTER TABLE \`${table}\` example:\nALTER TABLE \`${database}\`.\`${table}\`\n  ADD COLUMN new_col VARCHAR(255) NULL,\n  DROP COLUMN old_col,\n  ADD INDEX idx_name (col_name);`
-      : `DROP TABLE IF EXISTS \`${database}\`.\`${table}\`;`
+      ? alterExample
+      : `DROP TABLE IF EXISTS ${qualified};`
   const displayLines = (displaySql || '').split('\n')
 
   return (
@@ -886,6 +883,8 @@ export default function TableViewer({ connectionId, database, table, savedState,
   onNavigateToTable?: (database: string, table: string) => void
 }) {
   const { t } = useTranslation()
+  const { connections } = useConnections()
+  const dbType: DbType = connections.find((c) => c.id === connectionId)?.type ?? 'mysql'
   const [tab, setTab] = useState<TabKey>((savedState?.activeSubTab as TabKey) ?? 'structure')
   const filterStateRef = useRef({ whereClause: savedState?.whereClause ?? '', orderBy: savedState?.orderBy ?? '', limit: savedState?.limit ?? 200 })
   const [columns, setColumns] = useState<ColumnInfo[]>([])
@@ -990,15 +989,16 @@ export default function TableViewer({ connectionId, database, table, savedState,
       for (const [rowIdx, edits] of pendingEdits.entries()) {
         const row = result.rows[rowIdx]
         const sets = Object.entries(edits)
-          .map(([col, edit]) => `\`${col}\` = ${sqlLiteral(edit.to)}`)
+          .map(([col, edit]) => `${quoteIdent(col, dbType)} = ${sqlLiteral(edit.to, dbType)}`)
           .join(', ')
         let where: string
         if (pkCols.length > 0) {
-          where = pkCols.map((pk) => `\`${pk}\` = ${sqlLiteral(row[pk])}`).join(' AND ')
+          where = pkCols.map((pk) => `${quoteIdent(pk, dbType)} = ${sqlLiteral(row[pk], dbType)}`).join(' AND ')
         } else {
-          where = result.columns.map((col) => `\`${col}\` = ${sqlLiteral(row[col])}`).join(' AND ')
+          where = result.columns.map((col) => `${quoteIdent(col, dbType)} = ${sqlLiteral(row[col], dbType)}`).join(' AND ')
         }
-        await window.api.query.execute(connectionId, database, `UPDATE \`${table}\` SET ${sets} WHERE ${where} LIMIT 1`, `${table} · inline edit`)
+        const limitClause = supportsUpdateLimit(dbType) ? ' LIMIT 1' : ''
+        await window.api.query.execute(connectionId, database, `UPDATE ${quoteIdent(table, dbType)} SET ${sets} WHERE ${where}${limitClause}`, `${table} · inline edit`)
       }
       setLastSavedCount(cellCount)
       setPendingEdits(new Map())
@@ -1010,14 +1010,14 @@ export default function TableViewer({ connectionId, database, table, savedState,
       setSaveError(e instanceof Error ? e.message : String(e))
       setSavingState('idle')
     }
-  }, [pendingEdits, pkCols, connectionId, database, table])
+  }, [pendingEdits, pkCols, connectionId, database, table, dbType])
 
   const tabMeta: Record<TabKey, string> = {
     structure: `${columns.length} ${t('erd.columns')}`,
-    data: `SELECT * FROM ${database}.${table}`,
+    data: `SELECT * FROM ${quoteIdent(table, dbType)}`,
     indexes: `${indexes.length} ${t('tableViewer.indexes').toLowerCase()}`,
     fk: `${fks.length} ${t('tableViewer.foreignKeys').toLowerCase()}`,
-    ddl: `SHOW CREATE TABLE ${table}`,
+    ddl: dbType === 'mysql' ? `SHOW CREATE TABLE ${table}` : `\\d ${table}`,
   }
 
   if (loading) {
@@ -1093,6 +1093,7 @@ export default function TableViewer({ connectionId, database, table, savedState,
             connectionId={connectionId}
             database={database}
             table={table}
+            dbType={dbType}
             pkCols={pkCols}
             isProtected={isProtected}
             pendingEdits={pendingEdits}
@@ -1116,11 +1117,12 @@ export default function TableViewer({ connectionId, database, table, savedState,
           <ForeignKeysTab
             fks={fks}
             table={table}
+            dbType={dbType}
             onNavigateToTable={(t) => onNavigateToTable?.(database, t)}
           />
         )}
         {tab === 'ddl' && (
-          <DdlTab ddl={ddl} database={database} table={table} onOpenInEditor={onOpenSql} />
+          <DdlTab ddl={ddl} database={database} table={table} dbType={dbType} onOpenInEditor={onOpenSql} />
         )}
       </div>
 
