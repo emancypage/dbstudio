@@ -127,7 +127,8 @@ export default function ConnectionModal({ initial, onSave, onClose }: Props) {
           <button onClick={onClose} className="text-vs-textDim hover:text-vs-text"><X size={16} /></button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-3">
+        {/* Children must not shrink, otherwise overflow-hidden blocks (SSH) get clipped instead of the body scrolling */}
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-3 [&>*]:shrink-0">
           {/* DB type */}
           <div className="flex gap-2">
             {DB_TYPES.map((t) => (
