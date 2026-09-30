@@ -22,6 +22,7 @@ interface TableState {
 }
 
 interface Props {
+  connectionId: string
   onTableSelect?: (connectionId: string, database: string, table: string) => void
 }
 
@@ -62,9 +63,13 @@ const SAFE_MODE_LABELS: Record<McpSafeMode, string> = {
 
 const SAFE_MODE_CYCLE: McpSafeMode[] = ['read_only', 'safe', 'full']
 
-export default function SchemaTree({ onTableSelect }: Props) {
+export default function SchemaTree({ connectionId, onTableSelect }: Props) {
   const { t } = useTranslation()
-  const { activeConnectionId, activeDatabases, activeDatabase, setActiveDatabase } = useConnections()
+  const { activeConnectionId, databasesByConn, activeDatabase: globalActiveDb, setActiveDatabase, activate } = useConnections()
+  const databases = databasesByConn[connectionId] ?? []
+  const isActiveConn = connectionId === activeConnectionId
+  // Highlight the selected database only in the connection the editor targets
+  const activeDatabase = isActiveConn ? globalActiveDb : null
   const { isEnabled, getSafeMode, enableDb, disableDb, setSafeMode, serverRunning } = useMcp()
   const { showToast } = useToast()
   const [dbStates, setDbStates] = useState<Record<string, DbState>>({})
@@ -74,17 +79,17 @@ export default function SchemaTree({ onTableSelect }: Props) {
 
   // ── Restore expansion on mount ─────────────────────────────────────────
   useEffect(() => {
-    if (!activeConnectionId || activeDatabases.length === 0 || restoredRef.current) return
+    if (!connectionId || databases.length === 0 || restoredRef.current) return
     restoredRef.current = true
 
-    const savedExpandedDbs: string[]    = lsJson(dbLsKey(activeConnectionId), [])
-    const savedExpandedTables: string[] = lsJson(tableLsKey(activeConnectionId), [])
+    const savedExpandedDbs: string[]    = lsJson(dbLsKey(connectionId), [])
+    const savedExpandedTables: string[] = lsJson(tableLsKey(connectionId), [])
 
     // Always include activeDatabase (it should be visible after restore)
     const toExpand = [...new Set([
       ...savedExpandedDbs,
       ...(activeDatabase ? [activeDatabase] : [])
-    ])].filter((db) => activeDatabases.includes(db))
+    ])].filter((db) => databases.includes(db))
 
     if (toExpand.length === 0) return
 
@@ -99,7 +104,7 @@ export default function SchemaTree({ onTableSelect }: Props) {
       await Promise.allSettled(
         toExpand.map(async (db) => {
           try {
-            const tables = await window.api.schema.tables(activeConnectionId!, db)
+            const tables = await window.api.schema.tables(connectionId!, db)
             setDbStates((s) => ({ ...s, [db]: { loading: false, expanded: true, tables } }))
           } catch {
             setDbStates((s) => ({ ...s, [db]: { loading: false, expanded: false } }))
@@ -117,7 +122,7 @@ export default function SchemaTree({ onTableSelect }: Props) {
               const db = key.slice(0, dot)
               const table = key.slice(dot + 1)
               try {
-                const columns = await window.api.schema.columns(activeConnectionId!, db, table)
+                const columns = await window.api.schema.columns(connectionId!, db, table)
                 setTableStates((s) => ({ ...s, [key]: { loading: false, expanded: true, columns } }))
               } catch {}
             })
@@ -126,31 +131,31 @@ export default function SchemaTree({ onTableSelect }: Props) {
     }
 
     restore()
-  }, [activeConnectionId, activeDatabases, activeDatabase])
+  }, [connectionId, databases, activeDatabase])
 
   // ── Load DB sizes ───────────────────────────────────────────────────────
   useEffect(() => {
-    if (!activeConnectionId) return
-    window.api.schema.dbSizes(activeConnectionId)
+    if (!connectionId) return
+    window.api.schema.dbSizes(connectionId)
       .then(setDbSizes)
       .catch(() => {})
-  }, [activeConnectionId])
+  }, [connectionId])
 
   // ── Toggle database ─────────────────────────────────────────────────────
   const toggleDb = useCallback(async (db: string) => {
     const cur = dbStates[db]
 
     if (cur?.expanded) {
-      if (activeConnectionId) {
-        const key = dbLsKey(activeConnectionId)
+      if (connectionId) {
+        const key = dbLsKey(connectionId)
         localStorage.setItem(key, JSON.stringify(lsJson<string[]>(key, []).filter((d) => d !== db)))
       }
       setDbStates((s) => ({ ...s, [db]: { ...cur, expanded: false } }))
       return
     }
 
-    if (activeConnectionId) {
-      const key = dbLsKey(activeConnectionId)
+    if (connectionId) {
+      const key = dbLsKey(connectionId)
       const cur2 = lsJson<string[]>(key, [])
       if (!cur2.includes(db)) localStorage.setItem(key, JSON.stringify([...cur2, db]))
     }
@@ -162,12 +167,12 @@ export default function SchemaTree({ onTableSelect }: Props) {
 
     setDbStates((s) => ({ ...s, [db]: { loading: true, expanded: true } }))
     try {
-      const tables = await window.api.schema.tables(activeConnectionId!, db)
+      const tables = await window.api.schema.tables(connectionId!, db)
       setDbStates((s) => ({ ...s, [db]: { loading: false, expanded: true, tables } }))
     } catch {
       setDbStates((s) => ({ ...s, [db]: { loading: false, expanded: false } }))
     }
-  }, [dbStates, activeConnectionId])
+  }, [dbStates, connectionId])
 
   // ── Toggle table ────────────────────────────────────────────────────────
   const toggleTable = useCallback(async (db: string, table: string) => {
@@ -175,16 +180,16 @@ export default function SchemaTree({ onTableSelect }: Props) {
     const cur = tableStates[key]
 
     if (cur?.expanded) {
-      if (activeConnectionId) {
-        const lsKey = tableLsKey(activeConnectionId)
+      if (connectionId) {
+        const lsKey = tableLsKey(connectionId)
         localStorage.setItem(lsKey, JSON.stringify(lsJson<string[]>(lsKey, []).filter((k) => k !== key)))
       }
       setTableStates((s) => ({ ...s, [key]: { ...cur, expanded: false } }))
       return
     }
 
-    if (activeConnectionId) {
-      const lsKey = tableLsKey(activeConnectionId)
+    if (connectionId) {
+      const lsKey = tableLsKey(connectionId)
       const cur2 = lsJson<string[]>(lsKey, [])
       if (!cur2.includes(key)) localStorage.setItem(lsKey, JSON.stringify([...cur2, key]))
     }
@@ -196,24 +201,24 @@ export default function SchemaTree({ onTableSelect }: Props) {
 
     setTableStates((s) => ({ ...s, [key]: { loading: true, expanded: true } }))
     try {
-      const columns = await window.api.schema.columns(activeConnectionId!, db, table)
+      const columns = await window.api.schema.columns(connectionId!, db, table)
       setTableStates((s) => ({ ...s, [key]: { loading: false, expanded: true, columns } }))
     } catch {
       setTableStates((s) => ({ ...s, [key]: { loading: false, expanded: false } }))
     }
-  }, [tableStates, activeConnectionId])
+  }, [tableStates, connectionId])
 
-  if (!activeConnectionId) return null
+  if (!connectionId) return null
 
   return (
     <div className="py-1 text-sm select-none">
-      {activeDatabases.map((db) => {
+      {databases.map((db) => {
         const ds = dbStates[db]
         const isActive = db === activeDatabase
         const isSystem = SYSTEM_DBS.has(db)
         const dbTotalSize = dbSizes[db] ?? 0
-        const mcpOn = !isSystem && activeConnectionId ? isEnabled(activeConnectionId, db) : false
-        const curSafeMode = mcpOn && activeConnectionId ? getSafeMode(activeConnectionId, db) : 'read_only'
+        const mcpOn = !isSystem && connectionId ? isEnabled(connectionId, db) : false
+        const curSafeMode = mcpOn && connectionId ? getSafeMode(connectionId, db) : 'read_only'
         return (
           <div key={db}>
             <div style={{ position: 'sticky', top: 0, zIndex: 2, backgroundColor: '#1a1a1c' }}>
@@ -221,7 +226,11 @@ export default function SchemaTree({ onTableSelect }: Props) {
               className={`flex items-center gap-1 px-2 py-0.5 cursor-pointer rounded mx-1 group
                 ${isActive ? 'bg-vs-selected text-white' : 'hover:bg-vs-hover'}
                 ${isSystem && !isActive ? 'opacity-40' : ''}`}
-              onClick={() => { setActiveDatabase(db); toggleDb(db) }}
+              onClick={() => {
+                if (isActiveConn) setActiveDatabase(db)
+                else void activate(connectionId, db).catch(() => {})
+                toggleDb(db)
+              }}
             >
               {ds?.loading
                 ? <Loader2 size={13} className="animate-spin text-vs-statusBar shrink-0" />
@@ -237,7 +246,7 @@ export default function SchemaTree({ onTableSelect }: Props) {
                 </span>
               )}
               {/* MCP controls */}
-              {!isSystem && activeConnectionId && (
+              {!isSystem && connectionId && (
                 <div
                   className={`flex items-center gap-0.5 shrink-0 ml-0.5 transition-opacity ${mcpOn ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
                   onClick={(e) => e.stopPropagation()}
@@ -246,9 +255,9 @@ export default function SchemaTree({ onTableSelect }: Props) {
                     title={mcpOn ? t('mcp.disableForDb') : t('mcp.enableForDb')}
                     onClick={() => {
                       if (mcpOn) {
-                        disableDb(activeConnectionId, db)
+                        disableDb(connectionId, db)
                       } else {
-                        enableDb(activeConnectionId, db)
+                        enableDb(connectionId, db)
                         if (!serverRunning) {
                           showToast(t('mcp.serverNotRunning'), {
                             type: 'warning',
@@ -276,7 +285,7 @@ export default function SchemaTree({ onTableSelect }: Props) {
                       onClick={() => {
                         const cycle: McpSafeMode[] = ['read_only', 'safe', 'full']
                         const idx = cycle.indexOf(curSafeMode)
-                        setSafeMode(activeConnectionId, db, cycle[(idx + 1) % cycle.length])
+                        setSafeMode(connectionId, db, cycle[(idx + 1) % cycle.length])
                       }}
                       className="text-[8px] font-mono font-bold px-1 rounded leading-none h-4 flex items-center transition-colors"
                       style={{
@@ -307,7 +316,7 @@ export default function SchemaTree({ onTableSelect }: Props) {
                       <div
                         className="flex items-center gap-1 px-2 py-0.5 cursor-pointer rounded mx-1 hover:bg-vs-hover group"
                         onClick={() => toggleTable(db, tbl.name)}
-                        onDoubleClick={() => activeConnectionId && onTableSelect?.(activeConnectionId, db, tbl.name)}
+                        onDoubleClick={() => connectionId && onTableSelect?.(connectionId, db, tbl.name)}
                         title={t('schema.dblClickOpenTable')}
                       >
                         {ts?.loading

@@ -8,10 +8,13 @@ interface ConnectionsContextValue {
   lostConnectionIds: string[]
   activeDatabases: string[]
   activeDatabase: string | null
+  databasesByConn: Record<string, string[]>
   reload: () => Promise<void>
   saveConnection: (config: ConnectionConfig) => Promise<void>
   deleteConnection: (id: string) => Promise<void>
   connect: (id: string) => Promise<void>
+  openConnection: (id: string) => Promise<string[]>
+  activate: (id: string, database: string | null) => Promise<void>
   disconnect: (id: string) => Promise<void>
   reconnect: (id: string) => Promise<void>
   setActiveDatabase: (db: string | null) => void
@@ -23,6 +26,8 @@ const LS_ACTIVE_ID  = 'dbstudio:activeConnectionId'
 const LS_ACTIVE_DB  = 'dbstudio:activeDatabase'
 const LS_ACTIVE_DBS = 'dbstudio:activeDatabases'
 
+const NO_DBS: string[] = []
+
 function lsGetJson<T>(key: string, fallback: T): T {
   try { return JSON.parse(localStorage.getItem(key) ?? '') ?? fallback } catch { return fallback }
 }
@@ -32,8 +37,18 @@ export function ConnectionsProvider({ children }: { children: React.ReactNode })
   const [activeConnectionId, setActiveConnectionId] = useState<string | null>(null)
   const [openConnectionIds, setOpenConnectionIds] = useState<string[]>([])
   const [lostConnectionIds, setLostConnectionIds] = useState<string[]>([])
-  const [activeDatabases, setActiveDatabases] = useState<string[]>([])
+  const [databasesByConn, setDatabasesByConn] = useState<Record<string, string[]>>({})
   const [activeDatabase, setActiveDatabaseState] = useState<string | null>(null)
+  const activeDatabases = (activeConnectionId && databasesByConn[activeConnectionId]) || NO_DBS
+
+  const setConnDatabases = useCallback((id: string, dbs: string[] | null) => {
+    setDatabasesByConn((prev) => {
+      const next = { ...prev }
+      if (dbs) next[id] = dbs
+      else delete next[id]
+      return next
+    })
+  }, [])
 
   const reload = useCallback(async () => {
     setConnections(await window.api.connections.list())
@@ -47,9 +62,9 @@ export function ConnectionsProvider({ children }: { children: React.ReactNode })
   const deleteConnection = useCallback(async (id: string) => {
     await window.api.schema.disconnect(id).catch(() => {})
     setOpenConnectionIds((prev) => prev.filter((x) => x !== id))
+    setConnDatabases(id, null)
     if (activeConnectionId === id) {
       setActiveConnectionId(null)
-      setActiveDatabases([])
       setActiveDatabaseState(null)
       localStorage.removeItem(LS_ACTIVE_ID)
       localStorage.removeItem(LS_ACTIVE_DB)
@@ -57,35 +72,42 @@ export function ConnectionsProvider({ children }: { children: React.ReactNode })
     }
     await window.api.connections.delete(id)
     await reload()
-  }, [reload, activeConnectionId])
+  }, [reload, activeConnectionId, setConnDatabases])
 
-  // Connects (or switches to) a connection without closing others.
+  // Opens a pool and loads its database list without making it active.
   // schema:connect is idempotent — safe to call if pool is already open.
-  const connect = useCallback(async (id: string) => {
+  const openConnection = useCallback(async (id: string) => {
     const dbs = await window.api.schema.connect(id)
     setOpenConnectionIds((prev) => prev.includes(id) ? prev : [...prev, id])
+    setLostConnectionIds((prev) => prev.filter((x) => x !== id))
+    setConnDatabases(id, dbs)
+    return dbs
+  }, [setConnDatabases])
+
+  // Connects (or switches to) a connection without closing others.
+  const connect = useCallback(async (id: string) => {
+    const dbs = await openConnection(id)
     setActiveConnectionId(id)
-    setActiveDatabases(dbs)
     setActiveDatabaseState(null)
     localStorage.setItem(LS_ACTIVE_ID, id)
     localStorage.setItem(LS_ACTIVE_DBS, JSON.stringify(dbs))
     localStorage.removeItem(LS_ACTIVE_DB)
-  }, [])
+  }, [openConnection])
 
   const disconnect = useCallback(async (id: string) => {
     await window.api.schema.disconnect(id).catch(() => {})
     window.api.mcp.clearConnection(id).catch(() => {})
     setOpenConnectionIds((prev) => prev.filter((x) => x !== id))
     setLostConnectionIds((prev) => prev.filter((x) => x !== id))
+    setConnDatabases(id, null)
     if (activeConnectionId === id) {
       setActiveConnectionId(null)
-      setActiveDatabases([])
       setActiveDatabaseState(null)
       localStorage.removeItem(LS_ACTIVE_ID)
       localStorage.removeItem(LS_ACTIVE_DB)
       localStorage.removeItem(LS_ACTIVE_DBS)
     }
-  }, [activeConnectionId])
+  }, [activeConnectionId, setConnDatabases])
 
   const reconnect = useCallback(async (id: string) => {
     setLostConnectionIds((prev) => prev.filter((x) => x !== id))
@@ -97,6 +119,12 @@ export function ConnectionsProvider({ children }: { children: React.ReactNode })
     if (db) localStorage.setItem(LS_ACTIVE_DB, db)
     else localStorage.removeItem(LS_ACTIVE_DB)
   }, [])
+
+  // Makes a connection (and optionally one of its databases) the editor's target.
+  const activate = useCallback(async (id: string, database: string | null) => {
+    await connect(id)
+    if (database) setActiveDatabase(database)
+  }, [connect, setActiveDatabase])
 
   useEffect(() => {
     const unsubLost = window.api.connection?.onLost?.((connectionId) => {
@@ -119,7 +147,7 @@ export function ConnectionsProvider({ children }: { children: React.ReactNode })
       // Restore UI immediately — no IPC needed for this step.
       // Even if pool sync below fails, the user sees the right state.
       setActiveConnectionId(savedId)
-      setActiveDatabases(savedDbs)
+      setConnDatabases(savedId, savedDbs)
       setActiveDatabaseState(savedDb || null)
 
       // Sync with main process pool (non-blocking from UI perspective).
@@ -134,7 +162,7 @@ export function ConnectionsProvider({ children }: { children: React.ReactNode })
           // Fresh app start: pool is empty, reconnect to the active connection
           const dbs = await window.api.schema.connect(savedId)
           setOpenConnectionIds([savedId])
-          setActiveDatabases(dbs)
+          setConnDatabases(savedId, dbs)
           localStorage.setItem(LS_ACTIVE_DBS, JSON.stringify(dbs))
         }
       } catch {
@@ -149,8 +177,9 @@ export function ConnectionsProvider({ children }: { children: React.ReactNode })
   return (
     <ConnectionsContext.Provider value={{
       connections, activeConnectionId, openConnectionIds, lostConnectionIds, activeDatabases, activeDatabase,
+      databasesByConn,
       reload, saveConnection, deleteConnection,
-      connect, disconnect, reconnect, setActiveDatabase
+      connect, openConnection, activate, disconnect, reconnect, setActiveDatabase
     }}>
       {children}
     </ConnectionsContext.Provider>

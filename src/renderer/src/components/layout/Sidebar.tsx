@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react'
-import { Plus } from 'lucide-react'
+import React, { useState, useEffect, useRef } from 'react'
+import { Plus, ChevronRight, ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useConnections } from '@renderer/context/ConnectionsContext'
 import { useTags } from '@renderer/context/TagsContext'
+import { useToast } from '@renderer/context/ToastContext'
 import ConnectionModal from '@renderer/components/connections/ConnectionModal'
 import SchemaTree from '@renderer/components/schema/SchemaTree'
 import HistoryPanel from './HistoryPanel'
@@ -159,6 +160,9 @@ interface ConnCardProps {
   connected: boolean
   connecting: boolean
   lost?: boolean
+  expanded: boolean
+  hasSchema: boolean
+  onToggleExpand: () => void
   onSelect: () => void
   onConnect: (e: React.MouseEvent) => void
   onDisconnect: (e: React.MouseEvent) => void
@@ -176,6 +180,7 @@ interface ConnCardProps {
 
 function ConnCard({
   conn, active, connected, connecting, lost,
+  expanded, hasSchema, onToggleExpand,
   onSelect, onConnect, onDisconnect, onEdit, onDelete,
   onTableSelect,
   draggable: isDraggable, onDragStart, onDragOver, onDrop, onDragEnd,
@@ -183,6 +188,8 @@ function ConnCard({
 }: ConnCardProps) {
   const { t } = useTranslation()
   const [hover, setHover] = useState(false)
+  const treeRef = useRef<HTMLDivElement>(null)
+  const pressInTreeRef = useRef(false)
   const { getTag } = useTags()
   const firstTag = conn.tags?.[0] ? getTag(conn.tags[0]) : undefined
   const borderColor = firstTag ? firstTag.color : '#3c3c3c'
@@ -196,7 +203,12 @@ function ConnCard({
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       draggable={isDraggable}
-      onDragStart={onDragStart}
+      onMouseDown={(e) => { pressInTreeRef.current = !!treeRef.current?.contains(e.target as Node) }}
+      onDragStart={(e) => {
+        // Don't reorder cards when the drag starts inside the schema tree
+        if (pressInTreeRef.current) { e.preventDefault(); return }
+        onDragStart?.(e)
+      }}
       onDragOver={onDragOver}
       onDrop={onDrop}
       onDragEnd={onDragEnd}
@@ -237,6 +249,20 @@ function ConnCard({
 
       {/* Row 1: engine + name */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+        <button
+          title={expanded ? t('connections.collapseSchema') : t('connections.expandSchema')}
+          onClick={(e) => { e.stopPropagation(); onToggleExpand() }}
+          style={{
+            width: 16, height: 16, marginLeft: -4, marginRight: -3, padding: 0,
+            border: 'none', background: 'transparent', color: '#858585',
+            cursor: 'pointer', borderRadius: 3, flexShrink: 0,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}
+        >
+          {expanded
+            ? <ChevronDown size={13} />
+            : <ChevronRight size={13} />}
+        </button>
         <EngineIcon type={conn.type ?? 'mysql'} size={15} />
         <span style={{
           flex: 1, fontSize: 12, fontWeight: 500,
@@ -310,9 +336,12 @@ function ConnCard({
         </HoverBtn>
       </div>
 
-      {/* Active card: inline schema tree */}
-      {active && (
-        <div style={{
+      {/* Inline schema tree — any connection can be expanded */}
+      {expanded && hasSchema && (
+        <div
+          ref={treeRef}
+          onClick={(e) => e.stopPropagation()}
+          style={{
           marginTop: 8,
           marginLeft: -26, marginRight: -10,
           borderTop: '1px solid #2e2e2e',
@@ -320,7 +349,7 @@ function ConnCard({
           maxHeight: 500,
           overflowY: 'auto',
         }}>
-          <SchemaTree onTableSelect={onTableSelect} />
+          <SchemaTree key={conn.id} connectionId={conn.id} onTableSelect={onTableSelect} />
         </div>
       )}
     </div>
@@ -386,8 +415,11 @@ function ConnectionsPanel({
   onTableSelect?: (connectionId: string, database: string, table: string) => void
 }) {
   const { t } = useTranslation()
-  const { connections, activeConnectionId, openConnectionIds, lostConnectionIds, deleteConnection, connect, disconnect, reconnect } = useConnections()
+  const { connections, activeConnectionId, openConnectionIds, lostConnectionIds, databasesByConn, deleteConnection, connect, openConnection, disconnect, reconnect } = useConnections()
+  const { showToast } = useToast()
   const [connecting, setConnecting] = useState<string | null>(null)
+  // Session-only: after restart only the active connection is expanded
+  const [expandedIds, setExpandedIds] = useState<string[]>([])
   const [filter, setFilter] = useState<'all' | 'local' | 'dev' | 'prod'>('all')
   const [order, setOrder] = useState<string[]>([])
   const [draggingId, setDraggingId] = useState<string | null>(null)
@@ -402,17 +434,50 @@ function ConnectionsPanel({
     })
   }, [connections])
 
+  // The active connection is always shown expanded when it becomes active
+  useEffect(() => {
+    if (!activeConnectionId) return
+    setExpandedIds((prev) => prev.includes(activeConnectionId) ? prev : [...prev, activeConnectionId])
+  }, [activeConnectionId])
+
+  function notifyConnectError(conn: ConnectionConfig, err: unknown) {
+    const error = err instanceof Error ? err.message : String(err)
+    showToast(t('connections.connectFailed', { name: conn.name, error }), { type: 'error' })
+  }
+
   async function handleConnect(conn: ConnectionConfig) {
     if (activeConnectionId === conn.id && !lostConnectionIds.includes(conn.id)) return
     setConnecting(conn.id)
     try {
       lostConnectionIds.includes(conn.id) ? await reconnect(conn.id) : await connect(conn.id)
+    } catch (err) {
+      notifyConnectError(conn, err)
+    } finally { setConnecting(null) }
+  }
+
+  async function handleToggleExpand(conn: ConnectionConfig) {
+    if (expandedIds.includes(conn.id)) {
+      setExpandedIds((prev) => prev.filter((id) => id !== conn.id))
+      return
+    }
+    setExpandedIds((prev) => [...prev, conn.id])
+    // Expanding a connection that isn't open yet opens it in the background,
+    // without making it the active one.
+    const needsOpen = !openConnectionIds.includes(conn.id) || !databasesByConn[conn.id]
+    if (!needsOpen) return
+    setConnecting(conn.id)
+    try {
+      await openConnection(conn.id)
+    } catch (err) {
+      setExpandedIds((prev) => prev.filter((id) => id !== conn.id))
+      notifyConnectError(conn, err)
     } finally { setConnecting(null) }
   }
 
   async function handleDisconnect(e: React.MouseEvent, id: string) {
     e.stopPropagation()
     await disconnect(id)
+    setExpandedIds((prev) => prev.filter((x) => x !== id))
   }
 
   function handleTableSelect(connectionId: string, database: string, table: string) {
@@ -460,7 +525,41 @@ function ConnectionsPanel({
   const ordered = order.map((id) => connections.find((c) => c.id === id)).filter(Boolean) as ConnectionConfig[]
   const filtered = filter === 'all' ? ordered : ordered.filter((c) => c.tags?.includes(filter))
   const activeConn = connections.find((c) => c.id === activeConnectionId)
-  const otherConns = filtered.filter((c) => c.id !== activeConnectionId)
+  // Connected section: the active connection first (always visible), then every
+  // other open or lost connection in the user's order.
+  const isConnectedSection = (id: string) => openConnectionIds.includes(id) || lostConnectionIds.includes(id)
+  const connectedConns = [
+    ...(activeConn ? [activeConn] : []),
+    ...filtered.filter((c) => c.id !== activeConnectionId && isConnectedSection(c.id)),
+  ]
+  const otherConns = filtered.filter((c) => c.id !== activeConnectionId && !isConnectedSection(c.id))
+  const anyLost = connectedConns.some((c) => lostConnectionIds.includes(c.id))
+
+  function renderCard(c: ConnectionConfig) {
+    const isActive = c.id === activeConnectionId
+    return (
+      <ConnCard
+        key={c.id}
+        conn={c}
+        active={isActive}
+        connected={openConnectionIds.includes(c.id)}
+        connecting={connecting === c.id}
+        lost={lostConnectionIds.includes(c.id)}
+        expanded={expandedIds.includes(c.id)}
+        hasSchema={!!databasesByConn[c.id]}
+        onToggleExpand={() => void handleToggleExpand(c)}
+        onTableSelect={handleTableSelect}
+        onSelect={() => { if (!isActive) void handleConnect(c) }}
+        onConnect={(e) => { e.stopPropagation(); void handleConnect(c) }}
+        onDisconnect={(e) => void handleDisconnect(e, c.id)}
+        onEdit={(e) => { e.stopPropagation(); onEdit(c) }}
+        onDelete={(e) => { e.stopPropagation(); deleteConnection(c.id) }}
+        {...(isActive ? {} : dndHandlers(c.id))}
+        isDragging={draggingId === c.id}
+        isDragOver={dragOverId === c.id && draggingId !== c.id}
+      />
+    )
+  }
 
   const counts = {
     all: connections.length,
@@ -500,8 +599,8 @@ function ConnectionsPanel({
       </div>
 
       <div className="flex-1 overflow-y-auto min-h-0 pb-2">
-        {/* ── Current connection (sticky top) ── */}
-        {activeConn && (
+        {/* ── Connected (top) ── */}
+        {connectedConns.length > 0 && (
           <div style={{
             paddingBottom: 6,
             borderBottom: '1px solid #2e2e2e',
@@ -514,7 +613,7 @@ function ConnectionsPanel({
               letterSpacing: 0.7, fontWeight: 700, textTransform: 'uppercase',
               display: 'flex', alignItems: 'center', gap: 6,
             }}>
-              {lostConnectionIds.includes(activeConn.id) ? (
+              {anyLost ? (
                 <span style={{
                   width: 5, height: 5, borderRadius: 999, background: '#f48771',
                   boxShadow: '0 0 0 2px #f4877130', flexShrink: 0,
@@ -525,21 +624,10 @@ function ConnectionsPanel({
                   boxShadow: '0 0 0 2px #4ec9b030', flexShrink: 0,
                 }} />
               )}
-              {t('connections.currentConnection')}
+              {t('connections.connectedConnections')}
+              <span style={{ opacity: 0.55, marginLeft: 2 }}>{connectedConns.length}</span>
             </div>
-            <ConnCard
-              conn={activeConn}
-              active={true}
-              connected={openConnectionIds.includes(activeConn.id)}
-              connecting={connecting === activeConn.id}
-              lost={lostConnectionIds.includes(activeConn.id)}
-              onSelect={() => {}}
-              onConnect={(e) => { e.stopPropagation(); void handleConnect(activeConn) }}
-              onDisconnect={(e) => void handleDisconnect(e, activeConn.id)}
-              onEdit={(e) => { e.stopPropagation(); onEdit(activeConn) }}
-              onDelete={(e) => { e.stopPropagation(); deleteConnection(activeConn.id) }}
-              onTableSelect={handleTableSelect}
-            />
+            {connectedConns.map(renderCard)}
           </div>
         )}
 
@@ -556,29 +644,12 @@ function ConnectionsPanel({
               <span style={{ opacity: 0.55, marginLeft: 2 }}>{otherConns.length}</span>
             </div>
 
-            {otherConns.map((c) => (
-              <ConnCard
-                key={c.id}
-                conn={c}
-                active={false}
-                connected={openConnectionIds.includes(c.id)}
-                connecting={connecting === c.id}
-                lost={lostConnectionIds.includes(c.id)}
-                onSelect={() => void handleConnect(c)}
-                onConnect={(e) => { e.stopPropagation(); void handleConnect(c) }}
-                onDisconnect={(e) => void handleDisconnect(e, c.id)}
-                onEdit={(e) => { e.stopPropagation(); onEdit(c) }}
-                onDelete={(e) => { e.stopPropagation(); deleteConnection(c.id) }}
-                {...dndHandlers(c.id)}
-                isDragging={draggingId === c.id}
-                isDragOver={dragOverId === c.id && draggingId !== c.id}
-              />
-            ))}
+            {otherConns.map(renderCard)}
           </>
         )}
 
         {/* No results for current filter */}
-        {!activeConn && otherConns.length === 0 && filter !== 'all' && (
+        {connectedConns.length === 0 && otherConns.length === 0 && filter !== 'all' && (
           <EmptyState text={t('connections.noFilterConnections', { filter })} sub={t('connections.noFilterConnectionsSub')} />
         )}
       </div>
