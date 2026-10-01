@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { ColumnInfo, IndexInfo, ForeignKeyInfo, QueryResult, DbType } from '@shared/types'
-import ResultsGrid from '../results/ResultsGrid'
+import ResultsGrid, { type ReferenceResolver } from '../results/ResultsGrid'
 import { useConnections } from '../../context/ConnectionsContext'
 import { quoteIdent, sqlLiteral, supportsUpdateLimit } from '../../lib/sqlDialect'
 
@@ -346,6 +346,7 @@ interface DataTabProps {
   table: string
   dbType: DbType
   pkCols: string[]
+  fks: ForeignKeyInfo[]
   isProtected: boolean
   pendingEdits: PendingEdits
   refreshTrigger: number
@@ -361,7 +362,7 @@ interface DataTabProps {
 }
 
 function DataTab({
-  connectionId, database, table, dbType, pkCols,
+  connectionId, database, table, dbType, pkCols, fks,
   isProtected, pendingEdits, refreshTrigger,
   initialWhereClause = '', initialOrderBy = '', initialLimit = 200,
   onCellChange, onRevertCell, onResultChange, onFilterStateChange, onSave, onOpenSql,
@@ -435,6 +436,23 @@ function DataTab({
       setLoading(false)
     }
   }, [connectionId, database, table, dbType, orderBy, limit, onResultChange])
+
+  // Double-clicking an FK cell also shows the row it points to
+  const resolveReference = useCallback<ReferenceResolver>((column, row) => {
+    const fk = fks.find((f) => f.columns.includes(column))
+    if (!fk || fk.refColumns.length !== fk.columns.length) return null
+    const pairs = fk.columns.map((c, i) => ({ refCol: fk.refColumns[i], value: row[c] }))
+    if (pairs.some((p) => p.value == null)) return null
+    const where = pairs.map((p) => `${quoteIdent(p.refCol, dbType)} = ${sqlLiteral(p.value, dbType)}`).join(' AND ')
+    const sql = `SELECT * FROM ${quoteIdent(fk.refTable, dbType)} WHERE ${where} LIMIT 1`
+    return {
+      table: fk.refTable,
+      label: pairs.map((p) => `${p.refCol} = ${sqlLiteral(p.value, dbType)}`).join(', '),
+      keyColumns: fk.refColumns,
+      sql,
+      load: () => window.api.query.execute(connectionId, database, sql, '', undefined, true),
+    }
+  }, [fks, connectionId, database, dbType])
 
   useEffect(() => { runQueryRef.current = runQuery }, [runQuery])
   useEffect(() => { runCountRef.current = runCount }, [runCount])
@@ -594,6 +612,7 @@ function DataTab({
             runQueryWithWhere(expr)
           }}
           onOpenSql={onOpenSql}
+          resolveReference={resolveReference}
         />
       </div>
     </div>
@@ -1095,6 +1114,7 @@ export default function TableViewer({ connectionId, database, table, savedState,
             table={table}
             dbType={dbType}
             pkCols={pkCols}
+            fks={fks}
             isProtected={isProtected}
             pendingEdits={pendingEdits}
             refreshTrigger={refreshTrigger}

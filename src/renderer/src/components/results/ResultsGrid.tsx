@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
-import { X, Copy, Check } from 'lucide-react'
+import { X, Copy, Check, ArrowRight, ExternalLink, Link2, KeyRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { QueryResult, DbType } from '@shared/types'
 import { quoteIdent, sqlLiteral } from '../../lib/sqlDialect'
@@ -25,11 +25,27 @@ interface Props {
   dbType?: DbType
   onOpenSql?: (sql: string) => void
   onFilterByValue?: (col: string, value: unknown) => void
+  resolveReference?: ReferenceResolver
 }
+
+// A row in another table that a foreign-key cell points to
+export interface ReferenceTarget {
+  table: string
+  label: string              // e.g. "id = 40500"
+  keyColumns: string[]       // referenced columns in the target table
+  sql: string
+  load: () => Promise<QueryResult>
+}
+
+export type ReferenceResolver = (column: string, row: Record<string, unknown>) => ReferenceTarget | null
 
 // ─── type helpers ──────────────────────────────────────────────────────────
 
 type ValType = 'null' | 'boolean' | 'number' | 'date' | 'string' | 'json'
+
+const TYPE_COLORS: Record<ValType, string> = {
+  null: '#858585', boolean: '#569cd6', number: '#b5cea8', date: '#c586c0', string: '#ce9178', json: '#4ec9b0'
+}
 
 function formatDate(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -157,9 +173,154 @@ function JsonNode({ value, depth = 0 }: { value: unknown; depth?: number }) {
 
 // ─── Cell detail modal ─────────────────────────────────────────────────────
 
-interface CellInfo { column: string; value: unknown }
+interface CellInfo { column: string; value: unknown; reference?: ReferenceTarget | null }
 
-function CellModal({ cell, onClose }: { cell: CellInfo; onClose: () => void }) {
+function displayValue(v: unknown): string | null {
+  if (v == null) return null
+  if (v instanceof Date) return formatDate(v)
+  if (typeof v === 'object') return JSON.stringify(v)
+  return String(v)
+}
+
+const FK_COLOR = '#c586c0'
+
+// Columns that usually hold a human-readable name for the row
+const TITLE_COLUMNS = ['name', 'title', 'label', 'display_name', 'full_name', 'username', 'email', 'code', 'slug']
+
+function pickTitle(row: Record<string, unknown>, columns: string[]): string | null {
+  for (const candidate of TITLE_COLUMNS) {
+    const col = columns.find((c) => c.toLowerCase() === candidate)
+    const v = col ? row[col] : null
+    if (typeof v === 'string' && v.trim()) return v
+  }
+  return null
+}
+
+function RefField({ column, value, isKey }: { column: string; value: unknown; isKey: boolean }) {
+  const { t } = useTranslation()
+  const [copied, setCopied] = useState(false)
+  const type = detectType(value)
+  const text = displayValue(value)
+  const len = text?.length ?? 0
+  // 3-column grid: short values take one cell, longer ones span 2 or the full row
+  const span = type === 'json' || len > 60 ? 'col-span-3' : len > 22 ? 'col-span-2' : ''
+  const wide = span === 'col-span-3'
+
+  function copy() {
+    navigator.clipboard.writeText(text ?? 'NULL')
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1200)
+  }
+
+  return (
+    <div
+      onClick={copy}
+      title={t('results.copyValue')}
+      className={`group min-w-0 rounded px-1.5 py-0.5 cursor-pointer hover:bg-vs-hover transition-colors ${span}`}
+    >
+      <div className="flex items-center gap-1 text-[10px] leading-tight font-mono text-vs-textDim">
+        {isKey && <KeyRound size={9} className="text-[#ffd700] shrink-0" />}
+        <span className="truncate">{column}</span>
+        <span className="ml-auto shrink-0">
+          {copied
+            ? <Check size={10} className="text-[#4ec9b0]" />
+            : <Copy size={10} className="opacity-0 group-hover:opacity-60 transition-opacity" />}
+        </span>
+      </div>
+      {text == null ? (
+        <div className="font-mono text-xs text-vs-textDim italic">NULL</div>
+      ) : (
+        <div
+          className={`font-mono text-xs ${wide ? 'whitespace-pre-wrap break-all line-clamp-3' : 'truncate'} leading-snug`}
+          style={{ color: TYPE_COLORS[type] }}
+        >
+          {text}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ReferencedRow({ target, onOpenSql, onClose }: {
+  target: ReferenceTarget
+  onOpenSql?: (sql: string) => void
+  onClose: () => void
+}) {
+  const { t } = useTranslation()
+  const [state, setState] = useState<{ loading: boolean; row?: Record<string, unknown>; columns?: string[]; error?: string }>({ loading: true })
+
+  useEffect(() => {
+    let cancelled = false
+    target.load()
+      .then((r) => { if (!cancelled) setState({ loading: false, row: r.rows[0], columns: r.columns }) })
+      .catch((e) => { if (!cancelled) setState({ loading: false, error: e instanceof Error ? e.message : String(e) }) })
+    return () => { cancelled = true }
+  }, [target])
+
+  const title = state.row && state.columns ? pickTitle(state.row, state.columns) : null
+
+  return (
+    <div
+      className="mt-3 rounded-md border border-vs-border bg-vs-bg/60 overflow-hidden"
+      style={{ borderLeft: `3px solid ${FK_COLOR}` }}
+    >
+      {/* Header */}
+      <div className="flex items-center gap-2 px-2.5 py-1 border-b border-vs-border" style={{ background: FK_COLOR + '0d' }}>
+        <Link2 size={13} style={{ color: FK_COLOR }} className="shrink-0" />
+        <span className="text-[10px] uppercase tracking-wider font-semibold text-vs-textDim shrink-0">
+          {t('results.referencedRow')}
+        </span>
+        <ArrowRight size={11} className="text-vs-textDim shrink-0" />
+        <span className="font-mono text-xs font-semibold truncate" style={{ color: FK_COLOR }}>{target.table}</span>
+        <span
+          className="font-mono text-[10px] px-1.5 py-0.5 rounded truncate"
+          style={{ background: FK_COLOR + '22', color: '#d7a8d4' }}
+        >
+          {target.label}
+        </span>
+        <div className="flex-1" />
+        {onOpenSql && (
+          <button
+            onClick={() => { onOpenSql(target.sql); onClose() }}
+            title={t('results.openReferenceSql')}
+            className="flex items-center gap-1 px-1.5 py-0.5 rounded border border-vs-border text-[10px] font-mono text-vs-textDim hover:text-vs-text hover:bg-vs-hover transition-colors shrink-0"
+          >
+            SQL <ExternalLink size={10} />
+          </button>
+        )}
+      </div>
+
+      {/* Body */}
+      {state.loading && (
+        <div className="grid grid-cols-3 gap-1.5 p-2">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="h-7 rounded bg-vs-hover animate-pulse" />
+          ))}
+        </div>
+      )}
+      {state.error && (
+        <div className="px-2.5 py-2 text-xs font-mono text-[#f48771] whitespace-pre-wrap">{state.error}</div>
+      )}
+      {!state.loading && !state.error && !state.row && (
+        <div className="px-2.5 py-2 text-xs text-vs-textDim italic">{t('results.referenceNotFound', { table: target.table })}</div>
+      )}
+      {state.row && state.columns && (
+        <>
+          {title && (
+            <div className="px-2.5 pt-1.5 text-[13px] font-medium text-vs-text truncate" title={title}>{title}</div>
+          )}
+          <div className="grid grid-cols-3 grid-flow-row-dense gap-x-1 p-1">
+            {state.columns.map((col) => (
+              <RefField key={col} column={col} value={state.row![col]} isKey={target.keyColumns.includes(col)} />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function CellModal({ cell, onClose, onOpenSql }: { cell: CellInfo; onClose: () => void; onOpenSql?: (sql: string) => void }) {
   const { t } = useTranslation()
   const type = detectType(cell.value)
   const isJson = type === 'json'
@@ -183,9 +344,7 @@ function CellModal({ cell, onClose }: { cell: CellInfo; onClose: () => void }) {
     setTimeout(() => setCopied(false), 1500)
   }
 
-  const typeColor: Record<ValType, string> = {
-    null: '#858585', boolean: '#569cd6', number: '#b5cea8', date: '#c586c0', string: '#ce9178', json: '#4ec9b0'
-  }
+  const typeColor = TYPE_COLORS
 
   return (
     <div
@@ -259,6 +418,9 @@ function CellModal({ cell, onClose }: { cell: CellInfo; onClose: () => void }) {
             <div className="font-mono text-xs">
               <JsonNode value={toJson(cell.value)} depth={0} />
             </div>
+          )}
+          {cell.reference && (
+            <ReferencedRow target={cell.reference} onOpenSql={onOpenSql} onClose={onClose} />
           )}
         </div>
       </div>
@@ -514,7 +676,7 @@ function InlineEditCell({
 
 // ─── Main ──────────────────────────────────────────────────────────────────
 
-export default function ResultsGrid({ result, error, loading, editMode, pkCols = [], pendingEdits, onCellChange, onRevertCell, page = 0, totalRows, pageSize = 10000, onPageChange, selectable, tableName, dbType = 'mysql', onOpenSql, onFilterByValue }: Props) {
+export default function ResultsGrid({ result, error, loading, editMode, pkCols = [], pendingEdits, onCellChange, onRevertCell, page = 0, totalRows, pageSize = 10000, onPageChange, selectable, tableName, dbType = 'mysql', onOpenSql, onFilterByValue, resolveReference }: Props) {
   const { t } = useTranslation()
   const [activeCell, setActiveCell] = useState<CellInfo | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -868,7 +1030,7 @@ export default function ResultsGrid({ result, error, loading, editMode, pkCols =
                         return (
                           <td
                             key={col}
-                            onDoubleClick={() => setActiveCell({ column: col, value: val })}
+                            onDoubleClick={() => setActiveCell({ column: col, value: val, reference: resolveReference?.(col, row) })}
                             onContextMenu={(e) => handleCellContextMenu(i, col, val, e)}
                             className="px-2 py-1 text-vs-text border-r border-vs-border max-w-xs truncate cursor-default"
                             title={display ?? 'NULL'}
@@ -891,7 +1053,7 @@ export default function ResultsGrid({ result, error, loading, editMode, pkCols =
       })()}
 
       {activeCell && (
-        <CellModal cell={activeCell} onClose={() => setActiveCell(null)} />
+        <CellModal cell={activeCell} onClose={() => setActiveCell(null)} onOpenSql={onOpenSql} />
       )}
 
       {contextMenu && selectable && (
