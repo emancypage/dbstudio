@@ -4,7 +4,7 @@ import {
   listVersions, getVersion, saveVersion,
   logRun, logError, getStats,
   getSuggestions, searchScripts,
-  logAnonRun, logTableAccess, getRecentTables, getHistory
+  logTableAccess, getRecentTables
 } from '../scripts/store'
 
 export function registerScriptsHandlers(): void {
@@ -71,14 +71,6 @@ export function registerScriptsHandlers(): void {
     searchScripts(query)
   )
 
-  ipcMain.handle('scripts:logAnonRun', (
-    _e,
-    sql: string,
-    connectionId: string | null,
-    durationMs: number,
-    rowCount: number | null
-  ) => logAnonRun(sql, connectionId, durationMs, rowCount))
-
   ipcMain.handle('scripts:logTableAccess', (
     _e,
     connectionId: string,
@@ -92,6 +84,4 @@ export function registerScriptsHandlers(): void {
     dbName: string,
     limit?: number
   ) => getRecentTables(connectionId, dbName, limit))
-
-  ipcMain.handle('scripts:history', (_e, limit?: number) => getHistory(limit))
 }

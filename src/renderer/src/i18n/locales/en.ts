@@ -194,6 +194,27 @@ const en = {
     // About section
     aboutDocs: 'Documentation',
     aboutReportBug: 'Report a bug',
+    // Query log section
+    navQueryLog: 'Query log',
+    descQueryLog: 'How long the query history is kept, and deleting it.',
+    logRetention: 'Keep history',
+    logRetentionHint: 'Older entries are deleted automatically at startup.',
+    logRetentionDays: '{{n}} d',
+    logRetentionForever: 'Forever',
+    logStorage: 'Stored',
+    logStorageValue: '{{entries}} entries · {{sessions}} sessions · since {{date}}',
+    logStorageEmpty: 'The log is empty',
+    logClearRange: 'Delete entries for a period',
+    logClearRangeHint: 'Removes every entry between the two dates, inclusive.',
+    logClearRangeBtn: 'Delete period…',
+    logClearAll: 'Delete entire history',
+    logClearAllHint: 'Removes every entry from all sessions.',
+    logClearAllBtn: 'Delete everything…',
+    logClearNothing: 'No entries in this period',
+    logClearTitle: 'Delete query log entries',
+    logClearBody: '{{count}} entries will be permanently deleted. This cannot be undone.',
+    logClearConfirmBtn: 'Delete entries',
+    logClearDone: 'Deleted {{count}} entries',
   },
 
   statusBar: {
@@ -208,7 +229,6 @@ const en = {
 
   sidebar: {
     connections: 'Connections',
-    history: 'History',
   },
 
   schema: {
@@ -313,7 +333,6 @@ const en = {
 
   queryLog: {
     title: 'Query Log',
-    clear: 'Clear',
     empty: 'No queries yet',
     emptyAfterFilter: 'No queries match the filter',
     explain: 'Explain',
@@ -321,6 +340,7 @@ const en = {
     duration: 'Duration',
     rows: 'rows',
     filterAll: 'All',
+    filterMine: 'Mine',
     filterErrors: 'Err.',
     filterSlow: 'Slow',
     filterWrites: 'Writes',
@@ -353,12 +373,34 @@ const en = {
     gradeUnknown: 'No data',
     planLabel: 'Plan',
     planCost: 'cost',
-    confirmClear: 'Clear the entire query log?',
     export: 'Export',
     sec: '{{n}}s',
     sessionZero: '0 min',
     sessionHoursAndMins: '{{h}}h {{m}}m',
     sessionMins: '{{m}} min',
+    periodToday: 'Today',
+    period7d: '7 days',
+    period30d: '30 days',
+    periodAll: 'All',
+    periodCustom: 'Pick dates',
+    dateFrom: 'from',
+    dateTo: 'to',
+    sessionHeader: 'Session',
+    sessionCurrent: 'current',
+    sessionLegacy: 'Before update',
+    runAgain: 'Run',
+    runAgainHint: 'Run again in a new tab on the active connection',
+    openScript: 'Open script',
+    sessionEntries_one: '{{count}} entry',
+    sessionEntries_few: '{{count}} entries',
+    sessionEntries_many: '{{count}} entries',
+    sessionEntries_other: '{{count}} entries',
+    showingLatest: 'showing latest {{shown}} of {{total}}',
+    deleteEntry: 'Delete',
+    deleteTitle: 'Delete log entry',
+    deleteBody: 'This permanently removes the entry from the query log. This cannot be undone.',
+    typeToConfirm: 'To confirm, type:',
+    deleteConfirmBtn: 'Delete this entry',
   },
 
   scripts: {
@@ -408,13 +450,6 @@ const en = {
   },
 
   history: {
-    title: 'History',
-    empty: 'No history',
-    emptySub: 'Queries will appear after execution',
-    script: 'Script',
-    anonymous: 'Anonymous query',
-    openInTab: 'Open in new tab',
-    runAgain: 'Run again',
     relTimeJustNow: 'just now',
     relTimeMins: '{{n}} min ago',
     relTimeHours: '{{n}}h ago',

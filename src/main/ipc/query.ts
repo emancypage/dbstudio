@@ -2,10 +2,11 @@ import { ipcMain, BrowserWindow } from 'electron'
 import { getAdapter, getConfig, closeConnection } from '../connections/registry'
 import { isConnectionLostError } from '../connections/keepalive'
 import {
-  logEntry, updateEntry, getEntries,
+  logEntry, updateEntry, getEntry, queryEntries, deleteEntry, countRange, deleteRange,
+  getStats, setRetentionDays,
   isTx, trackTx, deriveKind, computeGrade, computeHints,
 } from '../queryLog'
-import type { QueryResult, QueryLogPlan, ExportLogPayload } from '../../shared/types'
+import type { QueryResult, QueryLogPlan, ExportLogPayload, QueryLogQuery } from '../../shared/types'
 
 const SLOW_MS = 1000
 
@@ -58,6 +59,13 @@ function parsePostgresExplain(rows: Record<string, unknown>[]): QueryLogPlan | n
 }
 
 export function registerQueryHandlers(): void {
+  ipcMain.handle('queryLog:query', (_e, q: QueryLogQuery) => queryEntries(q))
+  ipcMain.handle('queryLog:delete', (_e, id: number) => deleteEntry(id))
+  ipcMain.handle('queryLog:countRange', (_e, from?: number, to?: number) => countRange(from, to))
+  ipcMain.handle('queryLog:deleteRange', (_e, from?: number, to?: number) => deleteRange(from, to))
+  ipcMain.handle('queryLog:stats', () => getStats())
+  ipcMain.handle('queryLog:setRetention', (_e, days: number) => setRetentionDays(days))
+
   // Exports run in the renderer (batched SELECTs with skipLog) and report one summary entry here
   ipcMain.handle('queryLog:logExport', (_e, p: ExportLogPayload) => {
     logEntry({
@@ -65,7 +73,7 @@ export function registerQueryHandlers(): void {
       durationMs: p.durationMs, error: p.error, rowCount: p.rowCount, ranAt: Date.now() - p.durationMs,
       kind: 'EXPORT', status: p.status, sourceLabel: p.sourceLabel,
       user: getConfig(p.connectionId)?.user ?? null, tx: false, grade: '?', hints: [],
-      export: p.export,
+      export: p.export, origin: 'export',
     })
   })
 
@@ -100,7 +108,7 @@ export function registerQueryHandlers(): void {
         const hints = computeHints(trimmed, kind, durationMs, rowCount)
 
         if (!skipLog) {
-          logEntry({ sql: trimmed, connectionId, database, durationMs, error: null, rowCount, ranAt, kind, status, sourceLabel, scriptId, user, tx, grade, hints })
+          logEntry({ sql: trimmed, connectionId, database, durationMs, error: null, rowCount, ranAt, kind, status, sourceLabel, scriptId, user, tx, grade, hints, origin: 'user' })
         }
         return result
       } catch (err) {
@@ -109,7 +117,7 @@ export function registerQueryHandlers(): void {
         const hints = computeHints(trimmed, kind, durationMs, null)
 
         if (!skipLog) {
-          logEntry({ sql: trimmed, connectionId, database, durationMs, error: (err as Error).message, rowCount: null, ranAt, kind, status: 'error', sourceLabel, scriptId, user, tx, grade, hints })
+          logEntry({ sql: trimmed, connectionId, database, durationMs, error: (err as Error).message, rowCount: null, ranAt, kind, status: 'error', sourceLabel, scriptId, user, tx, grade, hints, origin: 'user' })
         }
 
         if (isConnectionLostError(err)) {
@@ -143,7 +151,7 @@ export function registerQueryHandlers(): void {
 
         if (!plan) return false
 
-        const entry = getEntries().find((e) => e.id === entryId)
+        const entry = getEntry(entryId)
         if (!entry) return false
 
         const grade = computeGrade(entry.durationMs, plan, entry.kind)
@@ -158,7 +166,7 @@ export function registerQueryHandlers(): void {
           durationMs: result.durationMs, error: null, rowCount: result.rowCount,
           ranAt: Date.now(), kind: 'EXPLAIN', status: 'ok',
           sourceLabel: `auto · explain #${entryId}`,
-          user, tx: false, grade: '?', hints: [],
+          user, tx: false, grade: '?', hints: [], origin: 'explain',
         })
 
         return true

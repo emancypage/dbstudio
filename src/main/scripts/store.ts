@@ -6,7 +6,7 @@ import { randomUUID } from 'crypto'
 import Database, { type Database as DB } from 'better-sqlite3'
 import type {
   ScriptFile, ScriptVersion, RunLog, ErrorLog,
-  ScriptStats, ScriptSuggestions, AnonLog, TableAccessLog, HistoryEntry
+  ScriptStats, ScriptSuggestions, AnonLog, TableAccessLog
 } from '../../shared/types'
 
 // ── DB singleton ──────────────────────────────────────────────────────────────
@@ -20,6 +20,7 @@ function db(): DB {
   _db.pragma('foreign_keys = ON')
   initSchema(_db)
   maybeMigrateFromJson(_db)
+  migrateQueryLog(_db)
   return _db
 }
 
@@ -63,15 +64,6 @@ function initSchema(d: DB): void {
       ran_at        INTEGER NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS anon_logs (
-      id            INTEGER PRIMARY KEY AUTOINCREMENT,
-      sql           TEXT    NOT NULL,
-      connection_id TEXT,
-      duration_ms   INTEGER NOT NULL,
-      row_count     INTEGER,
-      ran_at        INTEGER NOT NULL
-    );
-
     CREATE TABLE IF NOT EXISTS table_access_logs (
       connection_id TEXT    NOT NULL,
       db_name       TEXT    NOT NULL,
@@ -84,8 +76,147 @@ function initSchema(d: DB): void {
     CREATE INDEX IF NOT EXISTS idx_rl_script  ON run_logs(script_id);
     CREATE INDEX IF NOT EXISTS idx_rl_ran_at  ON run_logs(ran_at);
     CREATE INDEX IF NOT EXISTS idx_el_script  ON error_logs(script_id);
-    CREATE INDEX IF NOT EXISTS idx_al_ran_at  ON anon_logs(ran_at);
+
+    -- One row per app launch; query_log rows point at it
+    CREATE TABLE IF NOT EXISTS log_sessions (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      started_at  INTEGER NOT NULL,
+      app_version TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key   TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
   `)
+}
+
+// ── Query log table ───────────────────────────────────────────────────────────
+//
+// The query log lives in what used to be `anon_logs` (the History panel's table):
+// the table is extended in place and renamed, so existing history is kept without
+// copying it. Old rows get the column defaults; their `kind` is filled in later
+// by the query log module (it owns the SQL classifier).
+
+const QUERY_LOG_EXTRA_COLUMNS: [name: string, ddl: string][] = [
+  ['session_id',   'INTEGER'],
+  ['database',     'TEXT'],
+  ['error',        'TEXT'],
+  ['kind',         'TEXT'],
+  ['status',       "TEXT NOT NULL DEFAULT 'ok'"],
+  ['source_label', "TEXT NOT NULL DEFAULT ''"],
+  ['script_id',    'TEXT'],
+  ['user',         'TEXT'],
+  ['tx',           'INTEGER NOT NULL DEFAULT 0'],
+  ['grade',        "TEXT NOT NULL DEFAULT '?'"],
+  ['hints',        "TEXT NOT NULL DEFAULT '[]'"],
+  ['plan',         'TEXT'],
+  ['export',       'TEXT'],
+  ['origin',       "TEXT NOT NULL DEFAULT 'user'"],
+]
+
+function tableExists(d: DB, name: string): boolean {
+  return !!d.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name)
+}
+
+function addMissingColumns(d: DB, table: string): void {
+  const have = new Set((d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name))
+  for (const [name, ddl] of QUERY_LOG_EXTRA_COLUMNS) {
+    if (!have.has(name)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${ddl}`)
+  }
+}
+
+function migrateQueryLog(d: DB): void {
+  d.transaction(() => {
+    const hasAnon = tableExists(d, 'anon_logs')
+    const hasLog = tableExists(d, 'query_log')
+
+    if (hasAnon) {
+      addMissingColumns(d, 'anon_logs')
+      if (hasLog) {
+        // Only pre-release dev builds created a separate query_log: fold its rows in,
+        // skipping editor runs that anon_logs already recorded
+        addMissingColumns(d, 'query_log')
+        d.exec(`
+          UPDATE anon_logs SET
+            session_id = (SELECT q.session_id FROM query_log q WHERE q.sql = anon_logs.sql AND ABS(q.ran_at - anon_logs.ran_at) < 60000 LIMIT 1),
+            database   = (SELECT q.database   FROM query_log q WHERE q.sql = anon_logs.sql AND ABS(q.ran_at - anon_logs.ran_at) < 60000 LIMIT 1)
+          WHERE session_id IS NULL
+            AND EXISTS (SELECT 1 FROM query_log q WHERE q.sql = anon_logs.sql AND ABS(q.ran_at - anon_logs.ran_at) < 60000);
+          INSERT INTO anon_logs (sql, connection_id, duration_ms, row_count, ran_at, session_id, database, error,
+            kind, status, source_label, script_id, user, tx, grade, hints, plan, export, origin)
+          SELECT q.sql, q.connection_id, COALESCE(q.duration_ms, 0), q.row_count, q.ran_at, q.session_id, q.database, q.error,
+            q.kind, q.status, q.source_label, q.script_id, q.user, q.tx, q.grade, q.hints, q.plan, q.export,
+            CASE WHEN q.source_label = 'system' THEN 'system'
+                 WHEN q.source_label LIKE '%MCP%' THEN 'mcp'
+                 WHEN q.kind = 'EXPORT' THEN 'export'
+                 WHEN q.kind = 'EXPLAIN' THEN 'explain'
+                 ELSE 'user' END
+          FROM query_log q
+          WHERE NOT EXISTS (SELECT 1 FROM anon_logs a WHERE a.sql = q.sql AND ABS(a.ran_at - q.ran_at) < 60000);
+          DROP TABLE query_log;
+        `)
+        // A retention period picked in a pre-release build applied to that build's few rows;
+        // don't let it purge the History rows merged in just now — let the default be re-decided
+        d.prepare("DELETE FROM app_settings WHERE key = 'queryLog.retentionDays'").run()
+      }
+      d.exec('DROP INDEX IF EXISTS idx_al_ran_at; ALTER TABLE anon_logs RENAME TO query_log;')
+    } else if (!hasLog) {
+      d.exec(`
+        CREATE TABLE query_log (
+          id            INTEGER PRIMARY KEY AUTOINCREMENT,
+          sql           TEXT    NOT NULL,
+          connection_id TEXT,
+          duration_ms   INTEGER NOT NULL,
+          row_count     INTEGER,
+          ran_at        INTEGER NOT NULL
+        )
+      `)
+      addMissingColumns(d, 'query_log')
+    } else {
+      addMissingColumns(d, 'query_log')
+    }
+
+    d.exec(`
+      CREATE INDEX IF NOT EXISTS idx_ql_ran_at  ON query_log(ran_at);
+      CREATE INDEX IF NOT EXISTS idx_ql_session ON query_log(session_id);
+    `)
+    importScriptRunHistory(d)
+  })()
+}
+
+// Script runs/errors were shown in History from run_logs/error_logs. Those tables stay
+// (script stats and suggestions use them); their pre-log rows are copied once so they
+// remain visible in the query log. Later runs are logged directly by query:execute.
+function importScriptRunHistory(d: DB): void {
+  const FLAG = 'migration.scriptRunsImported'
+  if (d.prepare('SELECT 1 FROM app_settings WHERE key = ?').get(FLAG)) return
+
+  const cutoff = (d.prepare('SELECT MIN(started_at) AS t FROM log_sessions').get() as { t: number | null }).t ?? Date.now()
+  d.prepare(`
+    INSERT INTO query_log (sql, connection_id, duration_ms, row_count, ran_at, status, source_label, script_id, origin)
+    SELECT COALESCE(v.content, '-- script version not found'), r.connection_id, r.duration_ms, r.row_count, r.ran_at,
+           'ok', s.name, r.script_id, 'user'
+    FROM run_logs r
+    JOIN scripts s ON s.id = r.script_id
+    LEFT JOIN script_versions v ON v.id = r.version_id
+    WHERE r.ran_at < ?
+  `).run(cutoff)
+  d.prepare(`
+    INSERT INTO query_log (sql, connection_id, duration_ms, row_count, ran_at, status, error, source_label, script_id, origin)
+    SELECT COALESCE(v.content, '-- script version not found'), e.connection_id, 0, NULL, e.ran_at,
+           'error', e.error_message, s.name, e.script_id, 'user'
+    FROM error_logs e
+    JOIN scripts s ON s.id = e.script_id
+    LEFT JOIN script_versions v ON v.script_id = e.script_id AND v.hash = e.content_hash
+    WHERE e.ran_at < ?
+  `).run(cutoff)
+  d.prepare('INSERT INTO app_settings (key, value) VALUES (?, ?)').run(FLAG, String(Date.now()))
+}
+
+/** Shared handle to the app's local SQLite store (scripts, query log, settings). */
+export function storeDb(): DB {
+  return db()
 }
 
 // ── Migration from scripts.json ───────────────────────────────────────────────
@@ -111,6 +242,9 @@ function maybeMigrateFromJson(d: DB): void {
   try {
     legacy = JSON.parse(readFileSync(jsonPath, 'utf-8')) as LegacyData
   } catch { safeRename(jsonPath); return }
+
+  // Legacy anon runs go into anon_logs; migrateQueryLog() then folds it into query_log
+  d.exec('CREATE TABLE IF NOT EXISTS anon_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, sql TEXT NOT NULL, connection_id TEXT, duration_ms INTEGER NOT NULL, row_count INTEGER, ran_at INTEGER NOT NULL)')
 
   const migrate = d.transaction(() => {
     const insScript  = d.prepare('INSERT OR IGNORE INTO scripts (id,name,scope,created_at,updated_at) VALUES (?,?,?,?,?)')
@@ -262,14 +396,6 @@ export function getSuggestions(connectionId: string | null, activeDb: string | n
   return { favourites, recent, contextual, archiveCandidates }
 }
 
-// ── Anonymous run log ─────────────────────────────────────────────────────────
-
-export function logAnonRun(sql: string, connectionId: string | null, durationMs: number, rowCount: number | null): void {
-  db().prepare('INSERT INTO anon_logs (sql,connection_id,duration_ms,row_count,ran_at) VALUES (?,?,?,?,?)').run(sql.slice(0, 4000), connectionId, durationMs, rowCount, Date.now())
-  // keep last 500
-  db().prepare('DELETE FROM anon_logs WHERE id NOT IN (SELECT id FROM anon_logs ORDER BY ran_at DESC LIMIT 500)').run()
-}
-
 // ── Table access log ──────────────────────────────────────────────────────────
 
 export function logTableAccess(connectionId: string, dbName: string, tableName: string): void {
@@ -278,36 +404,6 @@ export function logTableAccess(connectionId: string, dbName: string, tableName: 
 
 export function getRecentTables(connectionId: string, dbName: string, limit = 10): string[] {
   return (db().prepare('SELECT table_name FROM table_access_logs WHERE connection_id=? AND db_name=? ORDER BY accessed_at DESC LIMIT ?').all(connectionId, dbName, limit) as { table_name: string }[]).map((r) => r.table_name)
-}
-
-// ── Unified history ───────────────────────────────────────────────────────────
-
-export function getHistory(limit = 200): HistoryEntry[] {
-  const rows = db().prepare(`
-    SELECT 'script:' || r.id AS id, 'script' AS type,
-           r.script_id, s.name AS script_name,
-           substr(COALESCE(v.content,''), 1, 200) AS sql_preview,
-           r.connection_id, r.duration_ms, r.row_count, r.ran_at
-    FROM run_logs r
-    JOIN scripts s ON s.id = r.script_id
-    LEFT JOIN script_versions v ON v.id = r.version_id
-    UNION ALL
-    SELECT 'anon:' || a.id, 'anon', NULL, NULL,
-           substr(a.sql, 1, 200), a.connection_id, a.duration_ms, a.row_count, a.ran_at
-    FROM anon_logs a
-    ORDER BY ran_at DESC LIMIT ?`).all(limit) as Row[]
-
-  return rows.map((r) => ({
-    id: r.id as string,
-    type: r.type as 'script' | 'anon',
-    scriptId: r.script_id as string | undefined,
-    scriptName: r.script_name as string | undefined,
-    sqlPreview: (r.sql_preview as string) ?? '',
-    connectionId: r.connection_id as string | null,
-    durationMs: r.duration_ms as number,
-    rowCount: r.row_count as number | null,
-    ranAt: r.ran_at as number
-  }))
 }
 
 // ── Full-text search ──────────────────────────────────────────────────────────

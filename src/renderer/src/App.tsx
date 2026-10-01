@@ -18,14 +18,11 @@ import type { ScriptFile } from '@shared/types'
 
 export default function App() {
   const [activePanel, setActivePanel] = useState<ActivityPanel>('connections')
-  const [pendingSql, setPendingSql] = useState<string | undefined>()
   const [scriptToOpen, setScriptToOpen] = useState<ScriptFile | undefined>()
   const [lastQueryMs, setLastQueryMs] = useState<number | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [newTabTrigger, setNewTabTrigger] = useState(0)
   const [activeTable, setActiveTable] = useState<string | null>(null)
-  const [pendingRunSql, setPendingRunSql] = useState<string | undefined>()
-  const [scriptToRun, setScriptToRun] = useState<ScriptFile | undefined>()
   const [openLogTrigger, setOpenLogTrigger] = useState(0)
   const [openDiagramTrigger, setOpenDiagramTrigger] = useState(0)
   const [tableViewToOpen, setTableViewToOpen] = useState<{ connectionId: string; database: string; table: string } | undefined>()
@@ -50,6 +47,17 @@ export default function App() {
     setScriptToOpen(script)
   }, [])
 
+  // The query log asks to open a script by id
+  useEffect(() => {
+    async function onOpenScript(e: Event) {
+      const scriptId = (e as CustomEvent<{ scriptId: string }>).detail?.scriptId
+      const script = (await window.api.scripts.list()).find((s) => s.id === scriptId)
+      if (script) setScriptToOpen(script)
+    }
+    window.addEventListener('dbstudio:open-script', onOpenScript)
+    return () => window.removeEventListener('dbstudio:open-script', onOpenScript)
+  }, [])
+
   return (
     <SettingsProvider>
       <TagsProvider>
@@ -70,23 +78,13 @@ export default function App() {
                   <Sidebar
                     activePanel={activePanel}
                     onTableSelect={handleTableSelect}
-                    onOpenScript={handleOpenScript}
-                    onRunScript={(script) => setScriptToRun(script)}
-                    onOpenSql={(sql) => setPendingSql(sql)}
-                    onRunSql={(sql) => setPendingRunSql(sql)}
                   />
                 </Panel>
                 <PanelResizeHandle className="w-[1.5px] bg-vs-border hover:bg-vs-statusBar transition-colors cursor-col-resize shrink-0" />
                 <Panel id="editor" minSize={30}>
                   <EditorArea
-                    initialSql={pendingSql}
-                    onInitialSqlConsumed={() => setPendingSql(undefined)}
-                    runSql={pendingRunSql}
-                    onRunSqlConsumed={() => setPendingRunSql(undefined)}
                     scriptToOpen={scriptToOpen}
                     onScriptOpened={() => setScriptToOpen(undefined)}
-                    scriptToRun={scriptToRun}
-                    onScriptRun={() => setScriptToRun(undefined)}
                     onLastQueryMs={setLastQueryMs}
                     onOpenPalette={() => setPaletteOpen(true)}
                     newTabTrigger={newTabTrigger}

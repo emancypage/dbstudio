@@ -9,7 +9,7 @@ import { registerScriptsHandlers } from './ipc/scripts'
 import { registerMcpHandlers } from './ipc/mcp'
 import { registerFilesHandlers } from './ipc/files'
 import { startMcpServer } from './mcp/server'
-import { setPushFn, setUpdateFn, getEntries, clearEntries } from './queryLog'
+import { setPushFn, setUpdateFn, startLogSession } from './queryLog'
 import { startKeepalive } from './connections/keepalive'
 
 const isDev = process.env.NODE_ENV !== 'production'
@@ -128,8 +128,7 @@ app.whenReady().then(() => {
   if (process.platform === 'win32') app.setAppUserModelId('com.dbstudio')
 
   ipcMain.handle('app:version', () => app.getVersion())
-  ipcMain.handle('queryLog:get', () => getEntries())
-  ipcMain.handle('queryLog:clear', () => clearEntries())
+  startLogSession(app.getVersion())
   ipcMain.handle('update:download', () => autoUpdater.downloadUpdate().catch(() => {}))
   ipcMain.handle('update:install', () => { autoUpdater.quitAndInstall() })
   ipcMain.handle('update:check', () => autoUpdater.checkForUpdates().catch(() => {}))

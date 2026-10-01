@@ -4,6 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { useSettings } from '@renderer/context/SettingsContext'
 import { useMcp } from '@renderer/context/McpContext'
 import { LANGUAGES } from '@renderer/i18n'
+import { useToast } from '@renderer/context/ToastContext'
+import TypedConfirmModal from '@renderer/components/common/TypedConfirmModal'
+import type { QueryLogStats } from '@shared/types'
 
 interface Props {
   onClose: () => void
@@ -28,6 +31,8 @@ function SIcon({ name, size = 14, color = 'currentColor' }: { name: string; size
       return <svg {...p}><path d="M8 2L9.5 6.5 14 8 9.5 9.5 8 14 6.5 9.5 2 8 6.5 6.5Z" stroke={color} strokeWidth="1.3" strokeLinejoin="round"/></svg>
     case 'refresh':
       return <svg {...p}><path d="M13 4V7H10M3 12V9H6M3 7C4 4.5 6 3 8.5 3c2.2 0 4 1.4 4.5 3.5M13 9c-1 2.5-3 4-5.5 4-2.2 0-4-1.4-4.5-3.5" stroke={color} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/></svg>
+    case 'history':
+      return <svg {...p}><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5V4.6H4.6" stroke={color} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/><path d="M8 5v3.2l2 1.3" stroke={color} strokeWidth="1.3" strokeLinecap="round"/></svg>
     case 'shield':
       return <svg {...p}><path d="M8 1.5L13 3.5V8c0 3-2.5 5.5-5 6.5-2.5-1-5-3.5-5-6.5V3.5Z" stroke={color} strokeWidth="1.3" strokeLinejoin="round"/></svg>
     case 'info':
@@ -318,6 +323,131 @@ function SecMCP() {
   )
 }
 
+// ── Section: Query log ────────────────────────────────────────────────
+const DAY_MS = 24 * 60 * 60 * 1000
+const RETENTION_CHOICES = [30, 90, 180, 365, 0]   // 0 = forever
+
+function toDateInput(ts: number): string {
+  const d = new Date(ts)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** "YYYY-MM-DD" (local) → ms at local midnight, optionally shifted by whole days */
+function parseDateInput(s: string, addDays = 0): number | undefined {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s)
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + addDays).getTime() : undefined
+}
+
+type PendingDelete =
+  | { kind: 'range'; from?: number; to?: number; count: number }
+  | { kind: 'retention'; days: number; count: number }
+
+function SecQueryLog() {
+  const { t, i18n } = useTranslation()
+  const { theme } = useSettings()
+  const { showToast } = useToast()
+  const [stats, setStats] = useState<QueryLogStats | null>(null)
+  const [from, setFrom] = useState(() => toDateInput(Date.now() - 30 * DAY_MS))
+  const [to, setTo] = useState(() => toDateInput(Date.now()))
+  const [pending, setPending] = useState<PendingDelete | null>(null)
+
+  const loadStats = useCallback(() => { void window.api.queryLog.stats().then(setStats) }, [])
+  useEffect(loadStats, [loadStats])
+
+  const notifyChanged = () => window.dispatchEvent(new Event('dbstudio:querylog-changed'))
+
+  async function chooseRetention(days: number) {
+    if (days === stats?.retentionDays) return
+    // A shorter period deletes existing history right away, so confirm it first
+    const count = days > 0 ? await window.api.queryLog.countRange(undefined, Date.now() - days * DAY_MS) : 0
+    if (count > 0) { setPending({ kind: 'retention', days, count }); return }
+    await window.api.queryLog.setRetention(days)
+    loadStats()
+  }
+
+  async function askDelete(range: { from?: number; to?: number }) {
+    const count = await window.api.queryLog.countRange(range.from, range.to)
+    if (count === 0) { showToast(t('settings.logClearNothing')); return }
+    setPending({ kind: 'range', ...range, count })
+  }
+
+  async function runPending(p: PendingDelete) {
+    if (p.kind === 'retention') await window.api.queryLog.setRetention(p.days)
+    else await window.api.queryLog.deleteRange(p.from, p.to)
+    showToast(t('settings.logClearDone', { count: p.count.toLocaleString() }))
+    loadStats()
+    notifyChanged()
+  }
+
+  const dangerBtn = 'px-3 py-1.5 rounded border text-xs transition-colors border-[#a1343477] text-[#f48771] hover:bg-[#a1343433] disabled:opacity-40 disabled:cursor-not-allowed'
+  const dateInput = `bg-vs-input border border-vs-border rounded px-2 py-1 text-xs text-vs-text font-mono focus:outline-none focus:border-vs-statusBar ${theme === 'dark' ? '[color-scheme:dark]' : ''}`
+  const rangeFrom = parseDateInput(from)
+  const rangeTo = parseDateInput(to, 1)
+
+  return (
+    <>
+      <SRow label={t('settings.logRetention')} hint={t('settings.logRetentionHint')}>
+        <div className="flex rounded border border-vs-border overflow-hidden">
+          {RETENTION_CHOICES.map((d, i) => (
+            <button
+              key={d}
+              onClick={() => void chooseRetention(d)}
+              className={`px-2.5 py-1.5 text-xs transition-colors ${i > 0 ? 'border-l border-vs-border' : ''} ${
+                stats?.retentionDays === d ? 'bg-[#007acc] text-white' : 'bg-vs-input text-vs-textDim hover:text-vs-text'
+              }`}
+            >
+              {d === 0 ? t('settings.logRetentionForever') : t('settings.logRetentionDays', { n: d })}
+            </button>
+          ))}
+        </div>
+      </SRow>
+
+      <SRow label={t('settings.logStorage')}>
+        <span className="text-xs font-mono text-vs-textDim">
+          {!stats ? '…' : stats.entries === 0 ? t('settings.logStorageEmpty') : t('settings.logStorageValue', {
+            entries: stats.entries.toLocaleString(),
+            sessions: stats.sessions.toLocaleString(),
+            date: stats.oldest ? new Date(stats.oldest).toLocaleDateString(i18n.language) : '—',
+          })}
+        </span>
+      </SRow>
+
+      <SRow label={t('settings.logClearRange')} hint={t('settings.logClearRangeHint')} span>
+        <div className="flex items-center gap-2 text-xs text-vs-textDim">
+          <span>{t('queryLog.dateFrom')}</span>
+          <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={dateInput} />
+          <span>{t('queryLog.dateTo')}</span>
+          <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={dateInput} />
+          <div className="flex-1" />
+          <button
+            className={dangerBtn}
+            disabled={rangeFrom == null || rangeTo == null || rangeFrom >= rangeTo}
+            onClick={() => void askDelete({ from: rangeFrom, to: rangeTo })}
+          >
+            {t('settings.logClearRangeBtn')}
+          </button>
+        </div>
+      </SRow>
+
+      <SRow label={t('settings.logClearAll')} hint={t('settings.logClearAllHint')}>
+        <button className={dangerBtn} disabled={!stats || stats.entries === 0} onClick={() => void askDelete({})}>
+          {t('settings.logClearAllBtn')}
+        </button>
+      </SRow>
+
+      {pending && (
+        <TypedConfirmModal
+          title={t('settings.logClearTitle')}
+          body={t('settings.logClearBody', { count: pending.count.toLocaleString() })}
+          confirmLabel={t('settings.logClearConfirmBtn')}
+          onConfirm={() => runPending(pending)}
+          onClose={() => setPending(null)}
+        />
+      )}
+    </>
+  )
+}
+
 // ── Section: About ────────────────────────────────────────────────────
 function SecAbout() {
   const { t } = useTranslation()
@@ -421,6 +551,12 @@ function buildSearchIndex(t: (k: string) => string): SearchEntry[] {
       label: t('settings.navUpdates'),
       hint: t('settings.descUpdates'),
       keywords: ['update', 'upgrade', 'version', 'release', 'stable', 'beta', 'обновление', 'версия'],
+    },
+    {
+      section: 'querylog',
+      label: t('settings.logRetention'),
+      hint: t('settings.descQueryLog'),
+      keywords: ['log', 'history', 'retention', 'delete', 'clear', 'лог', 'история', 'хранить', 'удалить', 'очистить', 'dziennik', 'historia'],
     },
     {
       section: 'privacy',
@@ -541,6 +677,7 @@ export default function SettingsModal({ onClose, initialSection }: Props) {
       group: t('settings.navApplication'),
       items: [
         { id: 'updates', label: t('settings.navUpdates'), icon: 'refresh' },
+        { id: 'querylog', label: t('settings.navQueryLog'), icon: 'history' },
         { id: 'privacy', label: t('settings.navPrivacy'), icon: 'shield' },
         { id: 'about',   label: t('settings.navAbout'),   icon: 'info' },
       ],
@@ -572,6 +709,7 @@ export default function SettingsModal({ onClose, initialSection }: Props) {
     mcp:        t('settings.descMcp'),
     ai:         t('settings.descAi'),
     updates:    t('settings.descUpdates'),
+    querylog:   t('settings.descQueryLog'),
     privacy:    t('settings.descPrivacy'),
     about:      t('settings.descAbout'),
   }
@@ -582,6 +720,7 @@ export default function SettingsModal({ onClose, initialSection }: Props) {
       case 'appearance': return <SecAppearance />
       case 'editor':     return <SecEditor />
       case 'mcp':        return <SecMCP />
+      case 'querylog':   return <SecQueryLog />
       case 'about':      return <SecAbout />
       default:           return <SecComingSoon />
     }

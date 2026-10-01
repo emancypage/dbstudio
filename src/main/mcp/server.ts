@@ -215,14 +215,14 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<To
       const { durationMs, rowCount } = result
       const grade = computeGrade(durationMs, undefined, kind)
       const hints = computeHints(sql, kind, durationMs, rowCount)
-      logEntry({ sql, connectionId: connId, database, durationMs, error: null, rowCount, ranAt, kind, status: durationMs > 1000 ? 'slow' : 'ok', sourceLabel: '🤖 MCP', user: cfg?.user ?? null, tx: false, grade, hints })
+      logEntry({ sql, connectionId: connId, database, durationMs, error: null, rowCount, ranAt, kind, status: durationMs > 1000 ? 'slow' : 'ok', sourceLabel: '🤖 MCP', origin: 'mcp', user: cfg?.user ?? null, tx: false, grade, hints })
       return {
         content: [{ type: 'text', text: JSON.stringify({ columns: result.columns, rows: result.rows, rowCount, durationMs }, null, 2) }],
       }
     } catch (e) {
       const durationMs = Date.now() - ranAt
       const message = (e as Error).message
-      logEntry({ sql, connectionId: connId, database, durationMs, error: message, rowCount: null, ranAt, kind: deriveKind(sql), status: 'error', sourceLabel: '🤖 MCP', user: getConfig(connId)?.user ?? null, tx: false, grade: computeGrade(durationMs, undefined, kind), hints: [] })
+      logEntry({ sql, connectionId: connId, database, durationMs, error: message, rowCount: null, ranAt, kind: deriveKind(sql), status: 'error', sourceLabel: '🤖 MCP', origin: 'mcp', user: getConfig(connId)?.user ?? null, tx: false, grade: computeGrade(durationMs, undefined, kind), hints: [] })
       return err(`Query error: ${message}`)
     }
   }

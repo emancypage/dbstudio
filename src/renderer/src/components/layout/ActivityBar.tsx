@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react'
-import { Server, History, ScrollText, Settings } from 'lucide-react'
+import { Server, ScrollText, Settings } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import SettingsModal from './SettingsModal'
 
-type Panel = 'connections' | 'history'
+type Panel = 'connections'
 
 interface Props {
   activePanel: Panel
@@ -14,7 +14,6 @@ interface Props {
 
 const PANEL_ITEMS: { id: Panel; icon: React.ReactNode; labelKey: string }[] = [
   { id: 'connections', icon: <Server size={24} />, labelKey: 'sidebar.connections' },
-  { id: 'history',     icon: <History size={24} />, labelKey: 'sidebar.history' },
 ]
 
 export default function ActivityBar({ activePanel, onPanelChange, onOpenLog, onOpenDiagram }: Props) {

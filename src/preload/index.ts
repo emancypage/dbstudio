@@ -2,8 +2,8 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type {
   ConnectionConfig, TestConnectionResult, TableInfo, ColumnInfo, QueryResult,
   IndexInfo, ForeignKeyInfo, ERDTableData,
-  ScriptFile, ScriptVersion, ScriptStats, ScriptSuggestions, HistoryEntry, QueryLogEntry,
-  McpSafeMode, McpServerStatus, ExportLogPayload,
+  ScriptFile, ScriptVersion, ScriptStats, ScriptSuggestions, QueryLogEntry,
+  McpSafeMode, McpServerStatus, ExportLogPayload, QueryLogQuery, QueryLogPage, QueryLogStats,
 } from '../shared/types'
 
 type UpdaterEvent =
@@ -62,12 +62,20 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.invoke('files:reveal', filePath),
   },
   queryLog: {
-    get: (): Promise<QueryLogEntry[]> =>
-      ipcRenderer.invoke('queryLog:get'),
+    query: (q: QueryLogQuery): Promise<QueryLogPage> =>
+      ipcRenderer.invoke('queryLog:query', q),
     explain: (entryId: number, connectionId: string, database: string | null, sql: string): Promise<boolean> =>
       ipcRenderer.invoke('queryLog:explain', entryId, connectionId, database, sql),
-    clear: (): Promise<void> =>
-      ipcRenderer.invoke('queryLog:clear'),
+    delete: (id: number): Promise<boolean> =>
+      ipcRenderer.invoke('queryLog:delete', id),
+    countRange: (from?: number, to?: number): Promise<number> =>
+      ipcRenderer.invoke('queryLog:countRange', from, to),
+    deleteRange: (from?: number, to?: number): Promise<number> =>
+      ipcRenderer.invoke('queryLog:deleteRange', from, to),
+    stats: (): Promise<QueryLogStats> =>
+      ipcRenderer.invoke('queryLog:stats'),
+    setRetention: (days: number): Promise<void> =>
+      ipcRenderer.invoke('queryLog:setRetention', days),
     logExport: (payload: ExportLogPayload): Promise<void> =>
       ipcRenderer.invoke('queryLog:logExport', payload),
     onEntry: (cb: (entry: QueryLogEntry) => void): (() => void) => {
@@ -140,13 +148,9 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.invoke('scripts:suggestions', connectionId, activeDb, activeTable, threshold),
     search: (query: string): Promise<ScriptFile[]> =>
       ipcRenderer.invoke('scripts:search', query),
-    logAnonRun: (sql: string, connectionId: string | null, durationMs: number, rowCount: number | null): Promise<void> =>
-      ipcRenderer.invoke('scripts:logAnonRun', sql, connectionId, durationMs, rowCount),
     logTableAccess: (connectionId: string, dbName: string, tableName: string): Promise<void> =>
       ipcRenderer.invoke('scripts:logTableAccess', connectionId, dbName, tableName),
     recentTables: (connectionId: string, dbName: string, limit?: number): Promise<string[]> =>
-      ipcRenderer.invoke('scripts:recentTables', connectionId, dbName, limit),
-    history: (limit?: number): Promise<HistoryEntry[]> =>
-      ipcRenderer.invoke('scripts:history', limit)
+      ipcRenderer.invoke('scripts:recentTables', connectionId, dbName, limit)
   }
 })

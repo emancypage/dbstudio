@@ -16,7 +16,7 @@ export function registerSchemaHandlers(): void {
     await openConnection(config)
     const ranAt = Date.now()
     const databases = await getAdapter(connectionId).getDatabases()
-    logEntry({ sql: 'SHOW DATABASES', connectionId, database: null, durationMs: Date.now() - ranAt, error: null, rowCount: databases.length, ranAt, kind: 'CONNECT', status: 'ok', sourceLabel: 'system', user: null, tx: false, grade: '?', hints: [] })
+    logEntry({ sql: 'SHOW DATABASES', connectionId, database: null, durationMs: Date.now() - ranAt, error: null, rowCount: databases.length, ranAt, kind: 'CONNECT', status: 'ok', sourceLabel: 'system', user: null, tx: false, grade: '?', hints: [], origin: 'system' })
     return databases
   })
 
@@ -31,7 +31,7 @@ export function registerSchemaHandlers(): void {
   ipcMain.handle('schema:tables', async (_e, connectionId: string, database: string) => {
     const ranAt = Date.now()
     const tables = await getAdapter(connectionId).getTables(database)
-    logEntry({ sql: `SHOW TABLE STATUS FROM \`${database}\``, connectionId, database, durationMs: Date.now() - ranAt, error: null, rowCount: tables.length, ranAt, kind: 'OTHER', status: 'ok', sourceLabel: 'system', user: null, tx: false, grade: '?', hints: [] })
+    logEntry({ sql: `SHOW TABLE STATUS FROM \`${database}\``, connectionId, database, durationMs: Date.now() - ranAt, error: null, rowCount: tables.length, ranAt, kind: 'OTHER', status: 'ok', sourceLabel: 'system', user: null, tx: false, grade: '?', hints: [], origin: 'system' })
     return tables
   })
 
@@ -42,7 +42,7 @@ export function registerSchemaHandlers(): void {
   ipcMain.handle('schema:columns', async (_e, connectionId: string, database: string, table: string) => {
     const ranAt = Date.now()
     const columns = await getAdapter(connectionId).getColumns(database, table)
-    logEntry({ sql: `SHOW COLUMNS FROM \`${database}\`.\`${table}\``, connectionId, database, durationMs: Date.now() - ranAt, error: null, rowCount: columns.length, ranAt, kind: 'OTHER', status: 'ok', sourceLabel: 'system', user: null, tx: false, grade: '?', hints: [] })
+    logEntry({ sql: `SHOW COLUMNS FROM \`${database}\`.\`${table}\``, connectionId, database, durationMs: Date.now() - ranAt, error: null, rowCount: columns.length, ranAt, kind: 'OTHER', status: 'ok', sourceLabel: 'system', user: null, tx: false, grade: '?', hints: [], origin: 'system' })
     return columns
   })
 

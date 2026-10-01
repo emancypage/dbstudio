@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { QueryLogEntry, QueryLogKind, QueryLogStatus, QueryLogGrade, QueryLogPlan, ExportLogInfo } from '@shared/types'
+import type { QueryLogEntry, QueryLogKind, QueryLogStatus, QueryLogGrade, QueryLogPlan, ExportLogInfo, QueryLogFilter } from '@shared/types'
 import { runExport } from '@renderer/lib/exportRunner'
 import { useToast } from '@renderer/context/ToastContext'
+import TypedConfirmModal from '@renderer/components/common/TypedConfirmModal'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -29,10 +30,9 @@ function fmtDur(ms: number | null, t: (key: string, opts?: Record<string, unknow
   return t('queryLog.sec', { n: (ms / 1000).toFixed(2) })
 }
 
-function sessionDuration(entries: QueryLogEntry[], t: (key: string, opts?: Record<string, unknown>) => string): string {
-  if (entries.length === 0) return t('queryLog.sessionZero')
-  const first = entries[entries.length - 1].ranAt
-  const ms = Date.now() - first
+function sessionDuration(startedAt: number | undefined, t: (key: string, opts?: Record<string, unknown>) => string): string {
+  if (!startedAt) return t('queryLog.sessionZero')
+  const ms = Date.now() - startedAt
   const minutes = Math.floor(ms / 60000)
   const hours = Math.floor(minutes / 60)
   if (hours > 0) return t('queryLog.sessionHoursAndMins', { h: hours, m: minutes % 60 })
@@ -256,12 +256,15 @@ function ExportDetails({ entry, info }: { entry: QueryLogEntry; info: ExportLogI
 // ─── Query detail pane ────────────────────────────────────────────────────────
 
 function QueryDetail({
-  entry, onOpenSql, onExplain, explaining,
+  entry, onOpenSql, onRunSql, onOpenScript, onExplain, explaining, onDelete,
 }: {
   entry: QueryLogEntry
   onOpenSql?: (sql: string) => void
+  onRunSql?: (sql: string) => void
+  onOpenScript?: (scriptId: string) => void
   onExplain?: () => void
   explaining?: boolean
+  onDelete?: () => void
 }) {
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
@@ -323,6 +326,43 @@ function QueryDetail({
               <path d="M4 3 L13 8 L4 13 Z" fill="currentColor"/>
             </svg>
             {t('queryLog.openInEditor')}
+          </button>
+        )}
+        {onRunSql && entry.kind !== 'EXPORT' && (
+          <button
+            onClick={() => onRunSql(entry.sql)}
+            title={t('queryLog.runAgainHint')}
+            className="flex items-center gap-1.5 px-2.5 py-[3px] rounded text-[10px] font-medium transition-opacity hover:opacity-80"
+            style={{ background: '#2d2d2d', border: '1px solid #444', color: '#4ec9b0' }}
+          >
+            <svg width="10" height="10" viewBox="0 0 16 16" fill="none">
+              <path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5V5h-2.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+            {t('queryLog.runAgain')}
+          </button>
+        )}
+        {onOpenScript && entry.scriptId && (
+          <button
+            onClick={() => onOpenScript(entry.scriptId!)}
+            className="flex items-center gap-1.5 px-2.5 py-[3px] rounded text-[10px] font-medium transition-opacity hover:opacity-80"
+            style={{ background: '#2d2d2d', border: '1px solid #444', color: '#d4d4d4' }}
+          >
+            <svg width="10" height="10" viewBox="0 0 16 16" fill="none">
+              <path d="M4 1.5h5.5L13 5v9.5H4z M9 1.5V5h4" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
+            </svg>
+            {t('queryLog.openScript')}
+          </button>
+        )}
+        {onDelete && entry.id > 0 && (
+          <button
+            onClick={onDelete}
+            title={t('queryLog.deleteEntry')}
+            className="w-[22px] h-[22px] flex items-center justify-center rounded transition-colors hover:bg-[#f4877118]"
+            style={{ border: '1px solid #444', color: '#f48771' }}
+          >
+            <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
+              <path d="M3 4H13M5 4V13H11V4M6 4V2H10V4" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
+            </svg>
           </button>
         )}
       </div>
@@ -423,39 +463,142 @@ function Sparkline({ entries }: { entries: QueryLogEntry[] }) {
   )
 }
 
+
+// ─── Period helpers ───────────────────────────────────────────────────────────
+
+type Filter = QueryLogFilter
+type Layout = 'vertical' | 'horizontal'
+type Period = 'today' | '7d' | '30d' | 'all' | 'custom'
+
+function dayStart(daysAgo = 0): number {
+  const d = new Date()
+  d.setHours(0, 0, 0, 0)
+  d.setDate(d.getDate() - daysAgo)
+  return d.getTime()
+}
+
+/** "YYYY-MM-DD" (local) → ms at local midnight, optionally shifted by whole days */
+function parseDateInput(s: string, addDays = 0): number | undefined {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s)
+  if (!m) return undefined
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + addDays).getTime()
+}
+
+function toDateInput(ts: number): string {
+  const d = new Date(ts)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function periodRange(p: Period, from: string, to: string): { from?: number; to?: number } {
+  switch (p) {
+    case 'today': return { from: dayStart(0) }
+    case '7d':    return { from: dayStart(6) }
+    case '30d':   return { from: dayStart(29) }
+    case 'all':   return {}
+    case 'custom': return { from: parseDateInput(from), to: parseDateInput(to, 1) }
+  }
+}
+
+function matchesFilter(e: QueryLogEntry, f: Filter): boolean {
+  if (f === 'errors') return e.status === 'error' || e.status === 'cancelled'
+  if (f === 'slow') return e.status === 'slow'
+  if (f === 'writes') return ['UPDATE', 'INSERT', 'DELETE', 'DDL'].includes(e.kind)
+  if (f === 'mine') return e.origin === 'user'
+  return true
+}
+
+function fmtDateTime(ts: number): string {
+  const d = new Date(ts)
+  return `${toDateInput(ts)} ${fmtTime(d.getTime())}`
+}
+
+function fmtSessionStart(ts: number, lang: string): string {
+  return new Date(ts).toLocaleString(lang, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+const EMPTY_COUNTS: Record<Filter, number> = { all: 0, mine: 0, errors: 0, slow: 0, writes: 0 }
+
 // ─── Main component ───────────────────────────────────────────────────────────
 
-type Filter = 'all' | 'errors' | 'slow' | 'writes'
-type Layout = 'vertical' | 'horizontal'
-
-export default function QueryLogPanel({ onOpenSql }: { onOpenSql?: (sql: string) => void }) {
-  const { t } = useTranslation()
+export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
+  onOpenSql?: (sql: string) => void
+  onRunSql?: (sql: string) => void
+  onOpenScript?: (scriptId: string) => void
+}) {
+  const { t, i18n } = useTranslation()
   const [entries, setEntries] = useState<QueryLogEntry[]>([])
+  const [counts, setCounts] = useState<Record<Filter, number>>(EMPTY_COUNTS)
+  const [total, setTotal] = useState(0)
+  const [sessions, setSessions] = useState<Map<number, number>>(new Map())
+  const [currentSessionId, setCurrentSessionId] = useState(0)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
+  const [period, setPeriod] = useState<Period>('today')
+  const [dateFrom, setDateFrom] = useState(() => toDateInput(dayStart(6)))
+  const [dateTo, setDateTo] = useState(() => toDateInput(Date.now()))
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [collapsed, setCollapsed] = useState<Set<number>>(new Set())
   const [layout, setLayout] = useState<Layout>('vertical')
   const [explaining, setExplaining] = useState(false)
+  const [deleting, setDeleting] = useState<QueryLogEntry | null>(null)
   const listEndRef = useRef<HTMLDivElement>(null)
   const autoScrollRef = useRef(true)
   const listRef = useRef<HTMLDivElement>(null)
 
+  const range = useMemo(() => periodRange(period, dateFrom, dateTo), [period, dateFrom, dateTo])
+  // Live entries are appended only while the period reaches "now"
+  const isLive = range.to == null || range.to > Date.now()
+
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedSearch(search), 250)
+    return () => clearTimeout(id)
+  }, [search])
+
+  const reload = useCallback(async () => {
+    if (!window.api?.queryLog) return
+    const page = await window.api.queryLog.query({ ...range, filter, search: debouncedSearch })
+    setEntries(page.entries)
+    setCounts(page.counts)
+    setTotal(page.total)
+    setCurrentSessionId(page.currentSessionId)
+    setSessions(new Map(page.sessions.map((s) => [s.id, s.startedAt])))
+    setSelectedId((cur) => (cur != null && page.entries.some((e) => e.id === cur)) ? cur : page.entries[page.entries.length - 1]?.id ?? null)
+    autoScrollRef.current = true
+  }, [range, filter, debouncedSearch])
+
+  // Keep the latest query params for the live listeners below
+  const liveRef = useRef({ range, filter, search: debouncedSearch, isLive })
+  liveRef.current = { range, filter, search: debouncedSearch, isLive }
+
+  useEffect(() => { void reload() }, [reload])
+
   useEffect(() => {
     if (!window.api?.queryLog) return
-    window.api.queryLog.get().then((all) => {
-      setEntries(all)
-      if (all.length > 0) setSelectedId(all[all.length - 1].id)
-    })
     const offEntry = window.api.queryLog.onEntry((entry) => {
+      const { range: r, filter: f, search: s, isLive: live } = liveRef.current
+      if (!live || (r.from != null && entry.ranAt < r.from)) return
+      const q = s.trim().toLowerCase()
+      if (q && !entry.sql.toLowerCase().includes(q) && !(entry.sourceLabel ?? '').toLowerCase().includes(q)) return
+      setCounts((c) => {
+        const next = { ...c, all: c.all + 1 }
+        for (const k of ['mine', 'errors', 'slow', 'writes'] as const) if (matchesFilter(entry, k)) next[k] += 1
+        return next
+      })
+      if (!matchesFilter(entry, f)) return
       setEntries((prev) => [...prev, entry])
+      setTotal((n) => n + 1)
       const isAutoExplain = (entry.sourceLabel ?? '').startsWith('auto · explain')
       if (!isAutoExplain) setSelectedId(entry.id)
     })
     const offUpdate = window.api.queryLog.onEntryUpdate?.((updated) => {
       setEntries((prev) => prev.map((e) => e.id === updated.id ? updated : e))
     })
-    return () => { offEntry(); offUpdate?.() }
-  }, [])
+    // Settings → Query log can delete history
+    const onChanged = () => { void reload() }
+    window.addEventListener('dbstudio:querylog-changed', onChanged)
+    return () => { offEntry(); offUpdate?.(); window.removeEventListener('dbstudio:querylog-changed', onChanged) }
+  }, [reload])
 
   // Auto-scroll list when new entry arrives
   useEffect(() => {
@@ -468,27 +611,16 @@ export default function QueryLogPanel({ onOpenSql }: { onOpenSql?: (sql: string)
     autoScrollRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
   }
 
-  const filtered = useMemo(() => {
-    return entries.filter((e) => {
-      if (filter === 'errors' && e.status !== 'error' && e.status !== 'cancelled') return false
-      if (filter === 'slow' && e.status !== 'slow') return false
-      if (filter === 'writes' && !['UPDATE', 'INSERT', 'DELETE', 'DDL'].includes(e.kind)) return false
-      if (search && !e.sql.toLowerCase().includes(search.toLowerCase()) && !(e.sourceLabel ?? '').toLowerCase().includes(search.toLowerCase())) return false
-      return true
-    })
-  }, [entries, filter, search])
-
   const selected = useMemo(
-    () => entries.find((e) => e.id === selectedId) ?? filtered[filtered.length - 1] ?? null,
-    [entries, selectedId, filtered]
+    () => entries.find((e) => e.id === selectedId) ?? entries[entries.length - 1] ?? null,
+    [entries, selectedId]
   )
 
-  const counts = useMemo(() => ({
-    all: entries.length,
-    errors: entries.filter((e) => e.status === 'error' || e.status === 'cancelled').length,
-    slow: entries.filter((e) => e.status === 'slow').length,
-    writes: entries.filter((e) => ['UPDATE', 'INSERT', 'DELETE', 'DDL'].includes(e.kind)).length,
-  }), [entries])
+  const perSession = useMemo(() => {
+    const m = new Map<number, number>()
+    for (const e of entries) m.set(e.sessionId ?? 0, (m.get(e.sessionId ?? 0) ?? 0) + 1)
+    return m
+  }, [entries])
 
   const handleExplain = useCallback(async () => {
     if (!selected || !selected.connectionId || explaining) return
@@ -500,20 +632,28 @@ export default function QueryLogPanel({ onOpenSql }: { onOpenSql?: (sql: string)
     }
   }, [selected, explaining])
 
-  async function handleClear() {
-    if (!confirm(t('queryLog.confirmClear'))) return
-    await window.api.queryLog.clear()
-    setEntries([])
+  async function confirmDelete(entry: QueryLogEntry) {
+    await window.api.queryLog.delete(entry.id)
     setSelectedId(null)
+    await reload()
+  }
+
+  function toggleSession(id: number) {
+    setCollapsed((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id); else next.add(id)
+      return next
+    })
   }
 
   function handleExport() {
     const SEP = ';'
     const cell = (v: string) => (v.includes(SEP) || v.includes('"') || v.includes('\n'))
       ? `"${v.replace(/"/g, '""')}"` : v
-    const headers = ['time', 'kind', 'status', 'duration_ms', 'row_count', 'database', 'source', 'tx', 'sql', 'error']
-    const rows = filtered.map((e) => [
-      fmtTime(e.ranAt),
+    const headers = ['time', 'session', 'kind', 'status', 'duration_ms', 'row_count', 'database', 'source', 'tx', 'sql', 'error']
+    const rows = entries.map((e) => [
+      fmtDateTime(e.ranAt),
+      String(e.sessionId),
       e.kind ?? 'OTHER',
       e.status ?? 'ok',
       String(e.durationMs ?? ''),
@@ -534,16 +674,66 @@ export default function QueryLogPanel({ onOpenSql }: { onOpenSql?: (sql: string)
 
   const FILTERS: { k: Filter; label: string; color?: string }[] = [
     { k: 'all',    label: t('queryLog.filterAll') },
+    { k: 'mine',   label: t('queryLog.filterMine'),   color: '#4fc1ff' },
     { k: 'errors', label: t('queryLog.filterErrors'), color: '#f48771' },
     { k: 'slow',   label: t('queryLog.filterSlow'),   color: '#e0af68' },
     { k: 'writes', label: t('queryLog.filterWrites'), color: '#c586c0' },
   ]
+
+  const PERIODS: { k: Period; label: string }[] = [
+    { k: 'today', label: t('queryLog.periodToday') },
+    { k: '7d',    label: t('queryLog.period7d') },
+    { k: '30d',   label: t('queryLog.period30d') },
+    { k: 'all',   label: t('queryLog.periodAll') },
+  ]
+
+  const dateInputStyle: React.CSSProperties = {
+    background: '#2d2d2d', border: '1px solid #444', color: '#d4d4d4', colorScheme: 'dark',
+    fontSize: 10, height: 22, padding: '0 4px', borderRadius: 3, fontFamily: 'monospace',
+  }
 
   return (
     <div className="flex flex-col h-full" style={{ background: '#1e1e1e', color: '#d4d4d4', fontFamily: 'var(--sans, sans-serif)' }}>
 
       {/* ── Toolbar ── */}
       <div className="flex items-center gap-1.5 px-2 py-[5px] shrink-0 flex-wrap" style={{ borderBottom: '1px solid #333', background: '#1e1e1e' }}>
+
+        {/* period segmented control */}
+        <div className="flex items-center h-[22px] rounded overflow-hidden shrink-0" style={{ border: '1px solid #333' }}>
+          {PERIODS.map((p, i) => {
+            const active = period === p.k
+            return (
+              <button key={p.k} onClick={() => setPeriod(p.k)}
+                className="px-[8px] h-full text-[10px] transition-colors"
+                style={{
+                  background: active ? '#0e7490' : 'transparent',
+                  color: active ? '#fff' : '#858585',
+                  borderLeft: i > 0 ? '1px solid #333' : 'none',
+                }}>
+                {p.label}
+              </button>
+            )
+          })}
+          <button onClick={() => setPeriod('custom')} title={t('queryLog.periodCustom')}
+            className="px-[7px] h-full flex items-center transition-colors"
+            style={{ background: period === 'custom' ? '#0e7490' : 'transparent', color: period === 'custom' ? '#fff' : '#858585', borderLeft: '1px solid #333' }}>
+            <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
+              <rect x="2" y="3" width="12" height="11" rx="1.5" stroke="currentColor" strokeWidth="1.3"/>
+              <path d="M2 6.5H14M5 1.5V4M11 1.5V4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
+            </svg>
+          </button>
+        </div>
+
+        {period === 'custom' && (
+          <div className="flex items-center gap-1 text-[10px] shrink-0" style={{ color: '#858585' }}>
+            <span>{t('queryLog.dateFrom')}</span>
+            <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} style={dateInputStyle} />
+            <span>{t('queryLog.dateTo')}</span>
+            <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} style={dateInputStyle} />
+          </div>
+        )}
+
+        <span className="w-px h-4 shrink-0" style={{ background: '#333' }} />
 
         {/* filter chips */}
         {FILTERS.map((f) => {
@@ -559,7 +749,7 @@ export default function QueryLogPanel({ onOpenSql }: { onOpenSql?: (sql: string)
               {f.color && <span className="w-[5px] h-[5px] rounded-full shrink-0" style={{ background: f.color }} />}
               {f.label}
               <span className="px-1 rounded text-[9px] font-bold font-mono" style={{ background: '#333', color: '#666' }}>
-                {counts[f.k]}
+                {counts[f.k].toLocaleString()}
               </span>
             </button>
           )
@@ -609,15 +799,6 @@ export default function QueryLogPanel({ onOpenSql }: { onOpenSql?: (sql: string)
             <path d="M8 3V11M5 8L8 11L11 8M3 13H13" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
           </svg>
         </button>
-
-        {/* clear */}
-        <button onClick={handleClear} title={t('queryLog.clear')}
-          className="w-[22px] h-[22px] flex items-center justify-center rounded transition-colors hover:bg-[#2d2d2d]"
-          style={{ border: '1px solid #333', color: '#f48771' }}>
-          <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
-            <path d="M3 4H13M5 4V13H11V4M6 4V2H10V4" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
-          </svg>
-        </button>
       </div>
 
       {/* ── Main area ── */}
@@ -640,49 +821,84 @@ export default function QueryLogPanel({ onOpenSql }: { onOpenSql?: (sql: string)
 
           {/* rows */}
           <div ref={listRef} onScroll={handleListScroll} className="flex-1 overflow-auto" style={{ fontFamily: 'monospace' }}>
-            {filtered.length === 0 && (
+            {entries.length === 0 && (
               <div className="flex items-center justify-center h-16 text-[11px]" style={{ color: '#555' }}>
-                {entries.length === 0 ? t('queryLog.empty') : t('queryLog.emptyAfterFilter')}
+                {counts.all === 0 ? t('queryLog.empty') : t('queryLog.emptyAfterFilter')}
               </div>
             )}
-            {filtered.map((e) => {
+            {entries.map((e, idx) => {
               const sel = e.id === selected?.id
+              // Session ids start at 1; 0 groups rows recorded before sessions existed (former History)
+              const sKey = e.sessionId ?? 0
+              const isLegacy = e.sessionId == null
+              const newSession = idx === 0 || (entries[idx - 1].sessionId ?? 0) !== sKey
+              const isCollapsed = collapsed.has(sKey)
+              const isCurrent = e.sessionId === currentSessionId
+              const startedAt = (e.sessionId != null && sessions.get(e.sessionId)) || e.ranAt
               return (
-                <div key={e.id} onClick={() => setSelectedId(e.id)}
-                  className="grid cursor-pointer text-[11px]"
-                  style={{
-                    gridTemplateColumns: '68px 1fr',
-                    padding: '5px 10px',
-                    borderBottom: '1px solid #2a2a2a',
-                    borderLeft: sel ? '2px solid #0e7490' : '2px solid transparent',
-                    background: sel ? '#0e395820' : 'transparent',
-                  }}
-                  onMouseEnter={(ev) => { if (!sel) ev.currentTarget.style.background = '#2a2a2a' }}
-                  onMouseLeave={(ev) => { if (!sel) ev.currentTarget.style.background = 'transparent' }}>
-                  {/* time */}
-                  <div className="select-none leading-5 shrink-0" style={{ color: (e.status ?? 'ok') === 'error' ? '#f48771' : '#555' }}>
-                    <span className="text-[10.5px] font-mono">{fmtTimeShort(e.ranAt)}</span>
-                  </div>
-                  {/* SQL + meta */}
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    {e.tx && (
-                      <span className="shrink-0 px-[4px] py-[1px] rounded text-[8px] font-bold tracking-wider"
-                        style={{ background: '#ffffff0a', color: '#666' }}>TX</span>
-                    )}
-                    <span className="flex-1 truncate font-mono">
-                      <SqlRowPreview sql={e.sql} kind={e.kind ?? 'OTHER'} />
-                    </span>
-                    {e.sourceLabel && (
-                      <span className="shrink-0 text-[10px]" style={{ color: '#555' }}>· {e.sourceLabel}</span>
-                    )}
-                    {e.durationMs !== null && (
-                      <span className="shrink-0 text-[10px] font-mono"
-                        style={{ color: (e.status ?? 'ok') === 'slow' ? '#e0af68' : '#555' }}>
-                        {fmtDur(e.durationMs, t as (key: string, opts?: Record<string, unknown>) => string)}
+                <React.Fragment key={e.id}>
+                  {newSession && (
+                    <div onClick={() => toggleSession(sKey)}
+                      className="flex items-center gap-2 cursor-pointer select-none text-[10px] sticky top-0 z-[1]"
+                      style={{
+                        padding: '4px 10px', background: '#252526',
+                        borderTop: idx > 0 ? '1px solid #3a3a3a' : 'none', borderBottom: '1px solid #3a3a3a',
+                        fontFamily: 'var(--sans, sans-serif)',
+                      }}>
+                      <span style={{ color: '#666', width: 8 }}>{isCollapsed ? '▸' : '▾'}</span>
+                      <span className="uppercase tracking-wider font-semibold" style={{ color: isCurrent ? '#4ec9b0' : '#858585' }}>
+                        {isLegacy ? t('queryLog.sessionLegacy') : t('queryLog.sessionHeader')}
                       </span>
-                    )}
-                  </div>
-                </div>
+                      <span className="font-mono" style={{ color: '#c0c0c0' }}>{fmtSessionStart(startedAt, i18n.language)}</span>
+                      <span style={{ color: '#555' }}>·</span>
+                      <span style={{ color: '#858585' }}>{t('queryLog.sessionEntries', { count: perSession.get(sKey) ?? 0 })}</span>
+                      {isCurrent && (
+                        <span className="flex items-center gap-1 px-1.5 rounded text-[9px]" style={{ background: '#4ec9b018', color: '#4ec9b0' }}>
+                          <span className="w-[5px] h-[5px] rounded-full" style={{ background: '#4ec9b0' }} />
+                          {t('queryLog.sessionCurrent')}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {!isCollapsed && (
+                    <div onClick={() => setSelectedId(e.id)}
+                      className="grid cursor-pointer text-[11px]"
+                      style={{
+                        gridTemplateColumns: '68px 1fr',
+                        padding: '5px 10px',
+                        borderBottom: '1px solid #2a2a2a',
+                        borderLeft: sel ? '2px solid #0e7490' : '2px solid transparent',
+                        background: sel ? '#0e395820' : 'transparent',
+                      }}
+                      onMouseEnter={(ev) => { if (!sel) ev.currentTarget.style.background = '#2a2a2a' }}
+                      onMouseLeave={(ev) => { if (!sel) ev.currentTarget.style.background = 'transparent' }}>
+                      {/* time */}
+                      <div className="select-none leading-5 shrink-0" style={{ color: (e.status ?? 'ok') === 'error' ? '#f48771' : '#555' }}
+                        title={fmtDateTime(e.ranAt)}>
+                        <span className="text-[10.5px] font-mono">{fmtTimeShort(e.ranAt)}</span>
+                      </div>
+                      {/* SQL + meta */}
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {e.tx && (
+                          <span className="shrink-0 px-[4px] py-[1px] rounded text-[8px] font-bold tracking-wider"
+                            style={{ background: '#ffffff0a', color: '#666' }}>TX</span>
+                        )}
+                        <span className="flex-1 truncate font-mono">
+                          <SqlRowPreview sql={e.sql} kind={e.kind ?? 'OTHER'} />
+                        </span>
+                        {e.sourceLabel && (
+                          <span className="shrink-0 text-[10px]" style={{ color: '#555' }}>· {e.sourceLabel}</span>
+                        )}
+                        {e.durationMs !== null && (
+                          <span className="shrink-0 text-[10px] font-mono"
+                            style={{ color: (e.status ?? 'ok') === 'slow' ? '#e0af68' : '#555' }}>
+                            {fmtDur(e.durationMs, t as (key: string, opts?: Record<string, unknown>) => string)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </React.Fragment>
               )
             })}
             <div ref={listEndRef} />
@@ -691,14 +907,19 @@ export default function QueryLogPanel({ onOpenSql }: { onOpenSql?: (sql: string)
           {/* list footer */}
           <div className="flex items-center gap-2 px-2.5 shrink-0 text-[10px]"
             style={{ height: 24, borderTop: '1px solid #2a2a2a', background: '#252526', color: '#555', fontFamily: 'monospace' }}>
-            <span>{t('queryLog.entriesCount', { count: filtered.length })}</span>
+            <span>{t('queryLog.entriesCount', { count: entries.length })}</span>
+            {total > entries.length && (
+              <span style={{ color: '#e0af68' }}>· {t('queryLog.showingLatest', { shown: entries.length.toLocaleString(), total: total.toLocaleString() })}</span>
+            )}
             <span>·</span>
-            <span>{t('queryLog.sessionLabel')} {sessionDuration(entries, t as (key: string, opts?: Record<string, unknown>) => string)}</span>
+            <span>{t('queryLog.sessionLabel')} {sessionDuration(sessions.get(currentSessionId), t as (key: string, opts?: Record<string, unknown>) => string)}</span>
             <div className="flex-1" />
-            <span className="flex items-center gap-1.5" style={{ color: '#4ec9b0' }}>
-              <span className="w-[5px] h-[5px] rounded-full" style={{ background: '#4ec9b0' }} />
-              live
-            </span>
+            {isLive && (
+              <span className="flex items-center gap-1.5" style={{ color: '#4ec9b0' }}>
+                <span className="w-[5px] h-[5px] rounded-full" style={{ background: '#4ec9b0' }} />
+                live
+              </span>
+            )}
           </div>
         </div>
 
@@ -708,8 +929,11 @@ export default function QueryLogPanel({ onOpenSql }: { onOpenSql?: (sql: string)
             <QueryDetail
               entry={selected}
               onOpenSql={onOpenSql}
+              onRunSql={onRunSql}
+              onOpenScript={onOpenScript}
               onExplain={handleExplain}
               explaining={explaining}
+              onDelete={() => setDeleting(selected)}
             />
           ) : (
             <div className="flex items-center justify-center flex-1 text-[11px]" style={{ color: '#555', background: '#252526' }}>
@@ -719,6 +943,24 @@ export default function QueryLogPanel({ onOpenSql }: { onOpenSql?: (sql: string)
         </div>
 
       </div>
+
+      {deleting && (
+        <TypedConfirmModal
+          title={t('queryLog.deleteTitle')}
+          body={
+            <div className="flex flex-col gap-2">
+              <span>{t('queryLog.deleteBody')}</span>
+              <div className="px-2.5 py-2 rounded font-mono text-[11px] truncate" style={{ background: '#1e1e1e', border: '1px solid #333' }}>
+                <span style={{ color: '#666' }}>{fmtDateTime(deleting.ranAt)} · </span>
+                <SqlRowPreview sql={deleting.sql} kind={deleting.kind ?? 'OTHER'} />
+              </div>
+            </div>
+          }
+          confirmLabel={t('queryLog.deleteConfirmBtn')}
+          onConfirm={() => confirmDelete(deleting)}
+          onClose={() => setDeleting(null)}
+        />
+      )}
     </div>
   )
 }

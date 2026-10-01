@@ -199,6 +199,38 @@ export interface QueryLogEntry {
   grade: QueryLogGrade
   hints: string[]
   export?: ExportLogInfo
+  origin: QueryLogOrigin
+  sessionId: number | null   // null = recorded before sessions existed (former History)
+}
+
+// Who issued the query: 'user' = the user's own runs and edits (formerly the History panel)
+export type QueryLogOrigin = 'user' | 'system' | 'mcp' | 'export' | 'explain'
+
+export type NewQueryLogEntry = Omit<QueryLogEntry, 'id' | 'sessionId'>
+
+export type QueryLogFilter = 'all' | 'mine' | 'errors' | 'slow' | 'writes'
+
+export interface QueryLogQuery {
+  from?: number          // ran_at >= from (ms)
+  to?: number            // ran_at <  to   (ms)
+  filter?: QueryLogFilter
+  search?: string
+  limit?: number
+}
+
+export interface QueryLogPage {
+  entries: QueryLogEntry[]                  // oldest → newest
+  total: number                             // matches before the limit
+  counts: Record<QueryLogFilter, number>    // per chip, for the period + search
+  currentSessionId: number
+  sessions: { id: number; startedAt: number }[]
+}
+
+export interface QueryLogStats {
+  entries: number
+  sessions: number
+  oldest: number | null
+  retentionDays: number   // 0 = keep forever
 }
 
 export interface AnonLog {
@@ -237,14 +269,3 @@ export interface McpServerStatus {
   activeSessions: McpSessionInfo[]
 }
 
-export interface HistoryEntry {
-  id: string
-  type: 'script' | 'anon'
-  scriptId?: string
-  scriptName?: string
-  sqlPreview: string
-  connectionId: string | null
-  durationMs: number
-  rowCount: number | null
-  ranAt: number
-}

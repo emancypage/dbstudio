@@ -1,5 +1,6 @@
 import { ipcMain, dialog, shell, BrowserWindow } from 'electron'
 import { writeFile, appendFile } from 'fs/promises'
+import { existsSync } from 'fs'
 
 const FILTERS: Record<string, Electron.FileFilter[]> = {
   csv: [{ name: 'CSV', extensions: ['csv'] }, { name: 'All Files', extensions: ['*'] }],
@@ -26,7 +27,8 @@ export function registerFilesHandlers(): void {
     else await writeFile(filePath, content, 'utf8')
   })
 
+  // Read-only (opens Explorer), so it also works for exports from earlier sessions
   ipcMain.handle('files:reveal', (_e, filePath: string) => {
-    if (approvedPaths.has(filePath)) shell.showItemInFolder(filePath)
+    if (typeof filePath === 'string' && existsSync(filePath)) shell.showItemInFolder(filePath)
   })
 }

@@ -6,8 +6,7 @@ import { useTags } from '@renderer/context/TagsContext'
 import { useToast } from '@renderer/context/ToastContext'
 import ConnectionModal from '@renderer/components/connections/ConnectionModal'
 import SchemaTree from '@renderer/components/schema/SchemaTree'
-import HistoryPanel from './HistoryPanel'
-import type { ConnectionConfig, ScriptFile } from '@shared/types'
+import type { ConnectionConfig } from '@shared/types'
 import type { ActivityPanel } from './ActivityBar'
 
 // ─── Tag color helpers ────────────────────────────────────────────────────────
@@ -361,13 +360,9 @@ function ConnCard({
 interface Props {
   activePanel: ActivityPanel
   onTableSelect?: (connectionId: string, database: string, table: string) => void
-  onOpenScript?: (script: ScriptFile) => void
-  onRunScript?: (script: ScriptFile) => void
-  onOpenSql?: (sql: string) => void
-  onRunSql?: (sql: string) => void
 }
 
-export default function Sidebar({ activePanel, onTableSelect, onOpenScript, onRunScript, onOpenSql, onRunSql }: Props) {
+export default function Sidebar({ activePanel, onTableSelect }: Props) {
   const { t } = useTranslation()
   const { saveConnection } = useConnections()
   const [showModal, setShowModal] = useState(false)
@@ -378,19 +373,10 @@ export default function Sidebar({ activePanel, onTableSelect, onOpenScript, onRu
 
   return (
     <div className="flex flex-col h-full bg-vs-sidebar border-r border-vs-border overflow-hidden">
-      <PanelHeader
-        title={activePanel === 'connections' ? t('sidebar.connections') : t('sidebar.history')}
-        onAdd={activePanel === 'connections' ? openNew : undefined}
-      />
+      <PanelHeader title={t('sidebar.connections')} onAdd={openNew} />
       <div className="flex-1 overflow-y-auto min-h-0">
         {activePanel === 'connections' && (
           <ConnectionsPanel onEdit={openEdit} onTableSelect={onTableSelect} />
-        )}
-        {activePanel === 'history' && onOpenScript && onRunScript && onOpenSql && onRunSql && (
-          <HistoryPanel onOpenScript={onOpenScript} onRunScript={onRunScript} onOpenSql={onOpenSql} onRunSql={onRunSql} />
-        )}
-        {activePanel === 'history' && (!onOpenScript || !onRunScript || !onOpenSql || !onRunSql) && (
-          <EmptyState text={t('history.empty')} sub={t('history.emptySub')} />
         )}
       </div>
 

@@ -4,8 +4,8 @@ import type {
   ConnectionConfig, TestConnectionResult,
   TableInfo, ColumnInfo, QueryResult,
   IndexInfo, ForeignKeyInfo, ERDTableData,
-  ScriptFile, ScriptVersion, ScriptStats, ScriptSuggestions, HistoryEntry, QueryLogEntry,
-  McpSafeMode, McpServerStatus, ExportLogPayload,
+  ScriptFile, ScriptVersion, ScriptStats, ScriptSuggestions, QueryLogEntry,
+  McpSafeMode, McpServerStatus, ExportLogPayload, QueryLogQuery, QueryLogPage, QueryLogStats,
 } from '@shared/types'
 
 declare global {
@@ -56,9 +56,13 @@ declare global {
         reveal: (filePath: string) => Promise<void>
       }
       queryLog: {
-        get: () => Promise<QueryLogEntry[]>
+        query: (q: QueryLogQuery) => Promise<QueryLogPage>
         explain: (entryId: number, connectionId: string, database: string | null, sql: string) => Promise<boolean>
-        clear: () => Promise<void>
+        delete: (id: number) => Promise<boolean>
+        countRange: (from?: number, to?: number) => Promise<number>
+        deleteRange: (from?: number, to?: number) => Promise<number>
+        stats: () => Promise<QueryLogStats>
+        setRetention: (days: number) => Promise<void>
         logExport: (payload: ExportLogPayload) => Promise<void>
         onEntry: (cb: (entry: QueryLogEntry) => void) => (() => void)
         onEntryUpdate: (cb: (entry: QueryLogEntry) => void) => (() => void)
@@ -79,10 +83,8 @@ declare global {
         stats: (scriptId: string) => Promise<ScriptStats>
         suggestions: (connectionId: string | null, activeDb: string | null, activeTable: string | null, threshold?: number) => Promise<ScriptSuggestions>
         search: (query: string) => Promise<ScriptFile[]>
-        logAnonRun: (sql: string, connectionId: string | null, durationMs: number, rowCount: number | null) => Promise<void>
         logTableAccess: (connectionId: string, dbName: string, tableName: string) => Promise<void>
         recentTables: (connectionId: string, dbName: string, limit?: number) => Promise<string[]>
-        history: (limit?: number) => Promise<HistoryEntry[]>
       }
       mcp: {
         getStatus: () => Promise<McpServerStatus>

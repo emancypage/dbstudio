@@ -224,14 +224,8 @@ function sqlLiteral(val: unknown, dbType: DbType = 'mysql'): string {
 // ── Props ────────────────────────────────────────────────────────────────────
 
 interface Props {
-  initialSql?: string
-  onInitialSqlConsumed?: () => void
-  runSql?: string
-  onRunSqlConsumed?: () => void
   scriptToOpen?: ScriptFile
   onScriptOpened?: () => void
-  scriptToRun?: ScriptFile
-  onScriptRun?: () => void
   onLastQueryMs?: (ms: number) => void
   onOpenPalette?: () => void
   newTabTrigger?: number
@@ -244,10 +238,7 @@ interface Props {
 // ── Component ────────────────────────────────────────────────────────────────
 
 export default function EditorArea({
-  initialSql, onInitialSqlConsumed,
-  runSql, onRunSqlConsumed,
   scriptToOpen, onScriptOpened,
-  scriptToRun, onScriptRun,
   onLastQueryMs, onOpenPalette,
   newTabTrigger, openLogTrigger, openDiagramTrigger,
   openTableView, onOpenTableViewConsumed,
@@ -386,53 +377,6 @@ export default function EditorArea({
       })
     })
   }, [scriptToOpen])
-
-  // ── Open script + run ─────────────────────────────────────────────────────
-  // executeQuery is declared later but captured in the effect's closure at call time (after all renders)
-
-  useEffect(() => {
-    if (!scriptToRun) return
-    const existing = tabs.find((t) => t.scriptId === scriptToRun.id)
-    if (existing) {
-      setActiveTabId(existing.id)
-      onScriptRun?.()
-      executeQuery(existing.content, { tabId: existing.id, tab: existing })
-      return
-    }
-    window.api.scripts.versions(scriptToRun.id).then((versions) => {
-      const latest = versions[0]
-      const content = latest?.content ?? ''
-      const id = Date.now().toString()
-      const newTab: Tab = {
-        id, title: scriptToRun.name, content,
-        scriptId: scriptToRun.id, scriptScope: scriptToRun.scope,
-        loadedVersionId: latest?.id, loadedContent: content
-      }
-      setTabs((prev) => [...prev, newTab])
-      setActiveTabId(id)
-      onScriptRun?.()
-      executeQuery(content, { tabId: id, tab: newTab })
-      Promise.all([
-        Promise.resolve(versions),
-        window.api.scripts.stats(scriptToRun.id)
-      ]).then(([v, s]) => {
-        setTabMeta((prev) => ({
-          ...prev,
-          [id]: { versionCount: v.length, currentVersionNumber: v.length > 0 ? 1 : 0, runCount: s.runCount }
-        }))
-      })
-    })
-  }, [scriptToRun]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // ── Open initial SQL ──────────────────────────────────────────────────────
-
-  useEffect(() => {
-    if (!initialSql) return
-    const id = Date.now().toString()
-    setTabs((prev) => [...prev, { id, title: 'Quick Query', content: initialSql }])
-    setActiveTabId(id)
-    onInitialSqlConsumed?.()
-  }, [initialSql])
 
   // ── New tab trigger ───────────────────────────────────────────────────────
 
@@ -580,8 +524,6 @@ export default function EditorArea({
         ))
         await window.api.scripts.logRun(tabSnap.scriptId, version.id, activeConnectionId, result.durationMs, result.rowCount)
         refreshMeta(tabId, { ...tabSnap, loadedVersionId: version.id })
-      } else {
-        window.api.scripts.logAnonRun(sql, activeConnectionId, result.durationMs, result.rowCount)
       }
     } catch (e) {
       const errorMsg = e instanceof Error ? e.message : String(e)
@@ -622,18 +564,16 @@ export default function EditorArea({
     }
   }, [activeConnectionId, activeDatabase, activeTabId, activeResult])
 
-  // ── Run SQL from history (opens new tab + executes) ──────────────────────
+  // ── Query log actions (new tab; "run" also executes it there) ──────────────
 
-  useEffect(() => {
-    if (!runSql) return
+  function openSqlInNewTab(sql: string, run: boolean) {
     const id = Date.now().toString()
-    const sql = runSql
-    setTabs((prev) => [...prev, { id, title: 'History Query', content: sql }])
+    const newTab: Tab = { id, title: 'Query', content: sql }
+    setTabs((prev) => [...prev, newTab])
     setActiveTabId(id)
     setBottomTab('results')
-    onRunSqlConsumed?.()
-    setTimeout(() => executeQuery(sql), 0)
-  }, [runSql]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (run) executeQuery(sql, { tabId: id, tab: newTab })
+  }
 
   // ── Load historical version ───────────────────────────────────────────────
 
@@ -921,12 +861,11 @@ export default function EditorArea({
 
       {activeTab?.isLog ? (
         <div className="flex-1 min-h-0 overflow-hidden">
-          <QueryLogPanel onOpenSql={(sql) => {
-            const id = Date.now().toString()
-            setTabs((prev) => [...prev, { id, title: 'Query', content: sql }])
-            setActiveTabId(id)
-            setBottomTab('results')
-          }} />
+          <QueryLogPanel
+            onOpenSql={(sql) => openSqlInNewTab(sql, false)}
+            onRunSql={(sql) => openSqlInNewTab(sql, true)}
+            onOpenScript={(scriptId) => window.dispatchEvent(new CustomEvent('dbstudio:open-script', { detail: { scriptId } }))}
+          />
         </div>
       ) : activeTab?.schemaDiagram ? (
         <div className="flex-1 min-h-0 overflow-hidden">
