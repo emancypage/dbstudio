@@ -17,7 +17,7 @@ function highlight(line: string): React.ReactNode[] {
     const isKw = KW.test(word)
     KW.lastIndex = 0
     parts.push(
-      <span key={key++} style={{ color: isKw ? '#569cd6' : '#4ec9b0' }}>{m[0]}</span>
+      <span key={key++} style={{ color: isKw ? 'var(--c-blue)' : 'var(--c-teal)' }}>{m[0]}</span>
     )
     last = m.index + m[0].length
   }
@@ -65,36 +65,36 @@ export default function DDLPanel({ table, onOpenInEditor }: Props) {
   return (
     <div style={{
       height: 180, flexShrink: 0,
-      borderTop: '1px solid #2d2d30',
-      background: '#1a1a1a',
+      borderTop: '1px solid var(--g-2d2d30)',
+      background: 'var(--g-1a1a1a)',
       display: 'flex', flexDirection: 'column',
     }}>
       {/* tab bar */}
       <div style={{
         height: 28, flexShrink: 0,
-        background: '#252526',
-        borderBottom: '1px solid #2d2d30',
+        background: 'var(--g-252526)',
+        borderBottom: '1px solid var(--g-2d2d30)',
         display: 'flex', alignItems: 'center',
         padding: '0 10px', gap: 12, fontSize: 11,
         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
       }}>
         <span style={{
-          color: '#ffffff', padding: '4px 0',
+          color: 'var(--c-strong)', padding: '4px 0',
           borderBottom: '2px solid #007acc',
         }}>DDL</span>
-        <span style={{ color: '#555', fontSize: 10, fontFamily: 'monospace' }}>
+        <span style={{ color: 'var(--g-555555)', fontSize: 10, fontFamily: 'monospace' }}>
           {table.cols.filter((c) => c.fk).length > 0
             ? `${table.cols.filter((c) => c.fk).length} FK`
             : ''}
         </span>
         <div style={{ flex: 1 }}/>
-        <span style={{ color: '#555', fontFamily: 'monospace', fontSize: 10 }}>{table.name}</span>
+        <span style={{ color: 'var(--g-555555)', fontFamily: 'monospace', fontSize: 10 }}>{table.name}</span>
         {onOpenInEditor && (
           <button
             onClick={() => onOpenInEditor(lines.join('\n'))}
             style={{
               border: 'none', background: 'transparent',
-              color: '#858585', cursor: 'pointer', fontSize: 10,
+              color: 'var(--g-858585)', cursor: 'pointer', fontSize: 10,
               fontFamily: 'inherit', padding: '0 4px',
             }}
             title={t('erd.openInEditor')}
@@ -108,13 +108,13 @@ export default function DDLPanel({ table, onOpenInEditor }: Props) {
       <div style={{
         flex: 1, overflow: 'auto', padding: '8px 0',
         fontFamily: 'monospace', fontSize: 11, lineHeight: 1.6,
-        color: '#cccccc',
+        color: 'var(--g-cccccc)',
       }}>
         {lines.map((l, i) => (
           <div key={i} style={{ display: 'flex', paddingRight: 16 }}>
             <span style={{
               minWidth: 32, textAlign: 'right', marginRight: 12,
-              color: '#555', userSelect: 'none', flexShrink: 0,
+              color: 'var(--g-555555)', userSelect: 'none', flexShrink: 0,
             }}>
               {i + 1}
             </span>

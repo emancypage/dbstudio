@@ -18,6 +18,7 @@ export default {
           input:       'var(--vs-input)',
           panelHeader: 'var(--vs-panel-header)',
           statusBar:   'var(--vs-status-bar)',
+          accent:      'var(--vs-accent)',
         }
       },
       fontSize: {

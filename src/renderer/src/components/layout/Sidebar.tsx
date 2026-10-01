@@ -4,33 +4,24 @@ import { useTranslation } from 'react-i18next'
 import { useConnections } from '@renderer/context/ConnectionsContext'
 import { useTags } from '@renderer/context/TagsContext'
 import { useToast } from '@renderer/context/ToastContext'
+import { useSettings } from '@renderer/context/SettingsContext'
 import ConnectionModal from '@renderer/components/connections/ConnectionModal'
 import SchemaTree from '@renderer/components/schema/SchemaTree'
+import { TagChip, TagMark } from '@renderer/components/common/TagChip'
 import type { ConnectionConfig } from '@shared/types'
 import type { ActivityPanel } from './ActivityBar'
 
 // ─── Tag color helpers ────────────────────────────────────────────────────────
 
-const FILTER_COLORS: Record<string, string> = {
-  local: '#007acc',
-  dev:   '#b88a3e',
-  prod:  '#a13434',
-}
-
-function tagBgFg(color: string): { bg: string; fg: string } {
-  const r = parseInt(color.slice(1, 3), 16) || 0
-  const g = parseInt(color.slice(3, 5), 16) || 0
-  const b = parseInt(color.slice(5, 7), 16) || 0
-  const bgR = Math.round(r * 0.55)
-  const bgG = Math.round(g * 0.55)
-  const bgB = Math.round(b * 0.55)
-  const fgR = Math.min(255, Math.round(r + (255 - r) * 0.5))
-  const fgG = Math.min(255, Math.round(g + (255 - g) * 0.5))
-  const fgB = Math.min(255, Math.round(b + (255 - b) * 0.5))
-  return {
-    bg: `#${bgR.toString(16).padStart(2, '0')}${bgG.toString(16).padStart(2, '0')}${bgB.toString(16).padStart(2, '0')}`,
-    fg: `#${fgR.toString(16).padStart(2, '0')}${fgG.toString(16).padStart(2, '0')}${fgB.toString(16).padStart(2, '0')}`,
-  }
+// Dark theme: darkened chip with a lightened label; light theme: pale chip with a darkened label
+function tagBgFg(color: string, light = document.documentElement.classList.contains('light')): { bg: string; fg: string } {
+  const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) || 0)
+  const toHex = (c: number[]) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')
+  const towardWhite = (k: number) => rgb.map((v) => Math.min(255, v + (255 - v) * k))
+  const darker = (k: number) => rgb.map((v) => v * k)
+  return light
+    ? { bg: toHex(towardWhite(0.82)), fg: toHex(darker(0.7)) }
+    : { bg: toHex(darker(0.55)), fg: toHex(towardWhite(0.5)) }
 }
 
 // ─── Engine icon ──────────────────────────────────────────────────────────────
@@ -71,25 +62,15 @@ function EngineIcon({ type, size = 16 }: { type?: string; size?: number }) {
 
 function EnvTag({ tagKeys }: { tagKeys?: string[] }) {
   const { getTag } = useTags()
+  const { theme } = useSettings()
   if (!tagKeys || tagKeys.length === 0) return null
   return (
     <>
       {tagKeys.map((key) => {
         const tag = getTag(key)
         if (!tag) return null
-        const { bg, fg } = tagBgFg(tag.color)
-        return (
-          <span key={key} style={{
-            display: 'inline-flex', alignItems: 'center', gap: 4,
-            background: bg, color: fg,
-            padding: '1px 5px', borderRadius: 3,
-            fontSize: 9, fontFamily: 'monospace', fontWeight: 700,
-            letterSpacing: 0.5, lineHeight: 1.4, flexShrink: 0,
-          }}>
-            <span style={{ width: 4, height: 4, borderRadius: 999, background: fg }} />
-            {tag.label}
-          </span>
-        )
+        const { bg, fg } = tagBgFg(tag.color, theme === 'light')
+        return <TagChip key={key} label={tag.label} bg={bg} fg={fg} icon={tag.icon} />
       })}
     </>
   )
@@ -99,21 +80,7 @@ function EnvTag({ tagKeys }: { tagKeys?: string[] }) {
 
 function SshBadge() {
   const { t } = useTranslation()
-  return (
-    <span title={t('connections.viaSSH')} style={{
-      display: 'inline-flex', alignItems: 'center', gap: 3,
-      background: '#2a3a2a', color: '#9cd97f',
-      padding: '1px 4px', borderRadius: 3,
-      fontSize: 9, fontFamily: 'monospace', fontWeight: 700,
-      letterSpacing: 0.4, lineHeight: 1.4, flexShrink: 0,
-    }}>
-      <svg width="9" height="9" viewBox="0 0 12 12" fill="none">
-        <rect x="2" y="5" width="8" height="5" rx="1" stroke="currentColor" strokeWidth="1.2" />
-        <path d="M4 5 V3.5 a2 2 0 0 1 4 0 V5" stroke="currentColor" strokeWidth="1.2" fill="none" />
-      </svg>
-      SSH
-    </span>
-  )
+  return <TagChip label="SSH" bg="var(--c-ssh-bg)" fg="var(--c-ssh-fg)" icon="lock" title={t('connections.viaSSH')} />
 }
 
 // ─── Hover action button ──────────────────────────────────────────────────────
@@ -129,8 +96,8 @@ function HoverBtn({
   children: React.ReactNode
 }) {
   const [hov, setHov] = useState(false)
-  const baseColor = activeColor ?? (danger ? '#858585' : '#858585')
-  const hoverColor = danger ? '#f48771' : (activeColor ?? '#cccccc')
+  const baseColor = activeColor ?? (danger ? 'var(--g-858585)' : 'var(--g-858585)')
+  const hoverColor = danger ? 'var(--c-red)' : (activeColor ?? 'var(--g-cccccc)')
   return (
     <button
       title={title}
@@ -139,8 +106,8 @@ function HoverBtn({
       onMouseLeave={() => setHov(false)}
       style={{
         width: 22, height: 22, border: 'none',
-        background: hov ? '#3a3a3a' : 'transparent',
-        color: hov ? hoverColor : (alwaysVisible ? baseColor : '#858585'),
+        background: hov ? 'var(--g-3a3a3a)' : 'transparent',
+        color: hov ? hoverColor : (alwaysVisible ? baseColor : 'var(--g-858585)'),
         cursor: 'pointer', borderRadius: 3,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         transition: 'background .1s, color .1s',
@@ -191,7 +158,7 @@ function ConnCard({
   const pressInTreeRef = useRef(false)
   const { getTag } = useTags()
   const firstTag = conn.tags?.[0] ? getTag(conn.tags[0]) : undefined
-  const borderColor = firstTag ? firstTag.color : '#3c3c3c'
+  const borderColor = firstTag ? firstTag.color : 'var(--g-3c3c3c)'
   const subtitle = conn.type === 'sqlite'
     ? (conn.filePath ?? conn.name)
     : `${conn.host}:${conn.port}${conn.database ? `/${conn.database}` : ''}`
@@ -215,8 +182,8 @@ function ConnCard({
         position: 'relative',
         margin: '3px 6px',
         padding: '8px 10px 8px 26px',
-        background: active ? '#2c2f36' : hover ? '#2a2d32' : '#222226',
-        border: `1px solid ${active ? '#007acc55' : '#2e2e2e'}`,
+        background: active ? 'var(--g-2c2f36)' : hover ? 'var(--g-2a2d32)' : 'var(--g-222226)',
+        border: `1px solid ${active ? '#007acc55' : 'var(--g-2e2e2e)'}`,
         borderLeft: `3px solid ${borderColor}`,
         borderRadius: 5,
         cursor: isDragging ? 'grabbing' : 'pointer',
@@ -232,7 +199,7 @@ function ConnCard({
         <div style={{
           position: 'absolute', left: 5, top: 0, bottom: 0,
           width: 14, display: 'flex', alignItems: 'center', justifyContent: 'center',
-          opacity: hover ? 0.6 : 0, cursor: 'grab', color: '#858585',
+          opacity: hover ? 0.6 : 0, cursor: 'grab', color: 'var(--g-858585)',
           transition: 'opacity .12s',
         }}>
           <svg width="6" height="12" viewBox="0 0 6 12" fill="none">
@@ -253,7 +220,7 @@ function ConnCard({
           onClick={(e) => { e.stopPropagation(); onToggleExpand() }}
           style={{
             width: 16, height: 16, marginLeft: -4, marginRight: -3, padding: 0,
-            border: 'none', background: 'transparent', color: '#858585',
+            border: 'none', background: 'transparent', color: 'var(--g-858585)',
             cursor: 'pointer', borderRadius: 3, flexShrink: 0,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}
@@ -263,39 +230,22 @@ function ConnCard({
             : <ChevronRight size={13} />}
         </button>
         <EngineIcon type={conn.type ?? 'mysql'} size={15} />
-        <span style={{
+        {/* Host / file path is only in the tooltip to keep cards compact */}
+        <span title={subtitle} style={{
           flex: 1, fontSize: 12, fontWeight: 500,
-          color: active ? '#e2e2e2' : '#c0c0c0',
+          color: active ? 'var(--g-e2e2e2)' : 'var(--g-c0c0c0)',
           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
         }}>
           {conn.name}
         </span>
       </div>
 
-      {/* Row 2: host / path */}
-      <div style={{
-        marginTop: 3, fontSize: 10, fontFamily: 'ui-monospace, monospace',
-        color: '#5a5a5a',
-        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-      }}>
-        {subtitle}
-      </div>
-
-      {/* Row 3: env tags + ssh badge + lost badge */}
+      {/* Row 2: env tags + ssh badge + lost badge */}
       <div style={{ marginTop: 5, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
         <EnvTag tagKeys={conn.tags} />
         {conn.ssh && <SshBadge />}
         {lost && (
-          <span title={t('connections.connectionLost')} style={{
-            display: 'inline-flex', alignItems: 'center', gap: 3,
-            background: '#3a1a1a', color: '#f48771',
-            padding: '1px 5px', borderRadius: 3,
-            fontSize: 9, fontFamily: 'monospace', fontWeight: 700,
-            letterSpacing: 0.4, lineHeight: 1.4, flexShrink: 0,
-          }}>
-            <span style={{ width: 4, height: 4, borderRadius: 999, background: '#f48771' }} />
-            {t('connections.lostBadge')}
-          </span>
+          <TagChip label={t('connections.lostBadge')} bg="var(--c-danger-bg)" fg="var(--c-red)" title={t('connections.connectionLost')} />
         )}
       </div>
 
@@ -306,18 +256,18 @@ function ConnCard({
             width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>
             <svg width="10" height="10" viewBox="0 0 12 12" fill="none" style={{ animation: 'spin 1s linear infinite' }}>
-              <path d="M6 1 A5 5 0 0 1 11 6" stroke="#dcb67a" strokeWidth="1.5" strokeLinecap="round"/>
+              <path d="M6 1 A5 5 0 0 1 11 6" style={{ stroke: 'var(--c-sand)' }} strokeWidth="1.5" strokeLinecap="round"/>
             </svg>
           </div>
         ) : connected ? (
-          <HoverBtn title={t('connections.disconnect')} onClick={onDisconnect} alwaysVisible activeColor="#f48771">
+          <HoverBtn title={t('connections.disconnect')} onClick={onDisconnect} alwaysVisible activeColor="var(--c-red)">
             <svg width="9" height="9" viewBox="0 0 10 10" fill="none">
               <rect x="1.5" y="1.5" width="3" height="7" rx="0.5" fill="currentColor"/>
               <rect x="5.5" y="1.5" width="3" height="7" rx="0.5" fill="currentColor"/>
             </svg>
           </HoverBtn>
         ) : (
-          <HoverBtn title={t('connections.connect')} onClick={onConnect} alwaysVisible activeColor="#4ec9b0">
+          <HoverBtn title={t('connections.connect')} onClick={onConnect} alwaysVisible activeColor="var(--c-teal)">
             <svg width="9" height="9" viewBox="0 0 10 10" fill="none">
               <path d="M2 1 L9 5 L2 9 Z" fill="currentColor"/>
             </svg>
@@ -343,8 +293,8 @@ function ConnCard({
           style={{
           marginTop: 8,
           marginLeft: -26, marginRight: -10,
-          borderTop: '1px solid #2e2e2e',
-          background: '#1a1a1c',
+          borderTop: '1px solid var(--g-2e2e2e)',
+          background: 'var(--g-1a1a1c)',
           maxHeight: 500,
           overflowY: 'auto',
         }}>
@@ -403,11 +353,38 @@ function ConnectionsPanel({
   const { t } = useTranslation()
   const { connections, activeConnectionId, openConnectionIds, lostConnectionIds, databasesByConn, deleteConnection, connect, openConnection, disconnect, reconnect } = useConnections()
   const { showToast } = useToast()
+  const { theme } = useSettings()
   const [connecting, setConnecting] = useState<string | null>(null)
   // Session-only: after restart only the active connection is expanded
   const [expandedIds, setExpandedIds] = useState<string[]>([])
-  const [filter, setFilter] = useState<'all' | 'local' | 'dev' | 'prod'>('all')
+  const { tags } = useTags()
+  const [filter, setFilter] = useState<string>('all')   // 'all' or a tag key
   const [order, setOrder] = useState<string[]>([])
+
+  // Built-in tags always get a pill; custom tags and service tags (SSH) only once a connection has them
+  type Pill = { key: string; label: string; count: number; icon?: string | null; match?: (c: ConnectionConfig) => boolean
+    colors?: { bg: string; fg: string; border: string } }
+  const light = theme === 'light'
+  const tagPill = (key: string, label: string, color: string, icon: string | null, match: (c: ConnectionConfig) => boolean): Pill => {
+    const { bg, fg } = tagBgFg(color, light)
+    return { key, label, icon, match, count: connections.filter(match).length, colors: { bg, fg, border: color + '55' } }
+  }
+  const filterPills: Pill[] = [
+    { key: 'all', label: t('connections.filterAll'), count: connections.length },
+    ...tags
+      .map((tag) => ({ pill: tagPill(tag.key, tag.label.toLowerCase(), tag.color, tag.icon ?? null, (c) => !!c.tags?.includes(tag.key)), custom: tag.custom }))
+      .filter((x) => !x.custom || x.pill.count > 0)
+      .map((x) => x.pill),
+    ...[{
+      key: 'svc:ssh', label: 'ssh', icon: 'lock', match: (c: ConnectionConfig) => !!c.ssh,
+      colors: { bg: 'var(--c-ssh-bg)', fg: 'var(--c-ssh-fg)', border: 'color-mix(in srgb, var(--c-ssh-fg) 35%, transparent)' },
+    }].map((p) => ({ ...p, count: connections.filter(p.match).length })).filter((p) => p.count > 0),
+  ]
+
+  // A deleted or no-longer-used tag can't stay selected
+  useEffect(() => {
+    if (filter !== 'all' && !filterPills.some((p) => p.key === filter)) setFilter('all')
+  }, [filter, filterPills])
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dragOverId, setDragOverId] = useState<string | null>(null)
 
@@ -509,14 +486,16 @@ function ConnectionsPanel({
   }
 
   const ordered = order.map((id) => connections.find((c) => c.id === id)).filter(Boolean) as ConnectionConfig[]
-  const filtered = filter === 'all' ? ordered : ordered.filter((c) => c.tags?.includes(filter))
+  const pill = filterPills.find((p) => p.key === filter)
+  const filtered = pill?.match ? ordered.filter(pill.match) : ordered
   const activeConn = connections.find((c) => c.id === activeConnectionId)
   // Connected section: the active connection first (always visible), then every
   // other open or lost connection in the user's order.
   const isConnectedSection = (id: string) => openConnectionIds.includes(id) || lostConnectionIds.includes(id)
   const connectedConns = [
     ...(activeConn ? [activeConn] : []),
-    ...filtered.filter((c) => c.id !== activeConnectionId && isConnectedSection(c.id)),
+    // Connected connections are always shown, whatever the tag filter
+    ...ordered.filter((c) => c.id !== activeConnectionId && isConnectedSection(c.id)),
   ]
   const otherConns = filtered.filter((c) => c.id !== activeConnectionId && !isConnectedSection(c.id))
   const anyLost = connectedConns.some((c) => lostConnectionIds.includes(c.id))
@@ -547,38 +526,31 @@ function ConnectionsPanel({
     )
   }
 
-  const counts = {
-    all: connections.length,
-    local: connections.filter((c) => c.tags?.includes('local')).length,
-    dev:   connections.filter((c) => c.tags?.includes('dev')).length,
-    prod:  connections.filter((c) => c.tags?.includes('prod')).length,
-  }
-
   return (
     <div className="flex flex-col h-full overflow-hidden">
-      {/* Filter pills */}
+      {/* Filter pills: All + every tag in use (built-in tags are always shown) */}
       <div style={{ display: 'flex', gap: 5, padding: '0 8px 8px', flexWrap: 'wrap' }}>
-        {(['all', 'local', 'dev', 'prod'] as const).map((f) => {
-          const sel = filter === f
-          const color = f !== 'all' ? FILTER_COLORS[f] : undefined
-          const style = color ? tagBgFg(color) : { bg: '#3a3a3a', fg: '#cccccc' }
+        {filterPills.map((p) => {
+          const sel = filter === p.key
+          const c = p.colors ?? { bg: 'var(--g-3a3a3a)', fg: 'var(--g-cccccc)', border: 'var(--g-555555)' }
           return (
             <button
-              key={f}
-              onClick={() => setFilter(f)}
+              key={p.key}
+              onClick={() => setFilter(p.key)}
               style={{
                 padding: '3px 8px', borderRadius: 10,
-                background: sel ? style.bg : 'transparent',
-                color: sel ? style.fg : '#6e6e6e',
-                border: `1px solid ${sel ? (color ? color + '55' : '#555') : '#303030'}`,
+                background: sel ? c.bg : 'transparent',
+                color: sel ? c.fg : 'var(--g-6e6e6e)',
+                border: `1px solid ${sel ? c.border : 'var(--g-303030)'}`,
                 fontSize: 10, fontFamily: 'monospace', fontWeight: 600,
                 cursor: 'pointer', letterSpacing: 0.3,
                 display: 'flex', alignItems: 'center', gap: 4,
                 transition: 'background .1s, color .1s',
               }}
             >
-              {f === 'all' ? t('connections.filterAll') : f}
-              <span style={{ fontSize: 9, opacity: 0.65 }}>{counts[f]}</span>
+              {p.icon !== undefined && <TagMark icon={p.icon} size={8} />}
+              {p.label}
+              <span style={{ fontSize: 9, opacity: 0.65 }}>{p.count}</span>
             </button>
           )
         })}
@@ -589,25 +561,25 @@ function ConnectionsPanel({
         {connectedConns.length > 0 && (
           <div style={{
             paddingBottom: 6,
-            borderBottom: '1px solid #2e2e2e',
+            borderBottom: '1px solid var(--g-2e2e2e)',
             background: 'linear-gradient(to bottom, rgba(0,122,204,0.07), transparent)',
             marginBottom: 4,
           }}>
             <div style={{
               padding: '4px 14px 3px',
-              fontSize: 9, color: '#606060',
+              fontSize: 9, color: 'var(--g-606060)',
               letterSpacing: 0.7, fontWeight: 700, textTransform: 'uppercase',
               display: 'flex', alignItems: 'center', gap: 6,
             }}>
               {anyLost ? (
                 <span style={{
-                  width: 5, height: 5, borderRadius: 999, background: '#f48771',
-                  boxShadow: '0 0 0 2px #f4877130', flexShrink: 0,
+                  width: 5, height: 5, borderRadius: 999, background: 'var(--c-red)',
+                  boxShadow: '0 0 0 2px color-mix(in srgb, var(--c-red) 18.8%, transparent)', flexShrink: 0,
                 }} />
               ) : (
                 <span style={{
-                  width: 5, height: 5, borderRadius: 999, background: '#4ec9b0',
-                  boxShadow: '0 0 0 2px #4ec9b030', flexShrink: 0,
+                  width: 5, height: 5, borderRadius: 999, background: 'var(--c-teal)',
+                  boxShadow: '0 0 0 2px color-mix(in srgb, var(--c-teal) 18.8%, transparent)', flexShrink: 0,
                 }} />
               )}
               {t('connections.connectedConnections')}
@@ -622,7 +594,7 @@ function ConnectionsPanel({
           <>
             <div style={{
               padding: '4px 14px 5px',
-              fontSize: 9, color: '#606060',
+              fontSize: 9, color: 'var(--g-606060)',
               letterSpacing: 0.7, fontWeight: 700, textTransform: 'uppercase',
               display: 'flex', alignItems: 'center', gap: 5,
             }}>
@@ -635,8 +607,8 @@ function ConnectionsPanel({
         )}
 
         {/* No results for current filter */}
-        {connectedConns.length === 0 && otherConns.length === 0 && filter !== 'all' && (
-          <EmptyState text={t('connections.noFilterConnections', { filter })} sub={t('connections.noFilterConnectionsSub')} />
+        {filtered.length === 0 && filter !== 'all' && (
+          <EmptyState text={t('connections.noFilterConnections', { filter: filterPills.find((p) => p.key === filter)?.label ?? filter })} sub={t('connections.noFilterConnectionsSub')} />
         )}
       </div>
     </div>

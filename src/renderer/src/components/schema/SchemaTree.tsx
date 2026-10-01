@@ -37,14 +37,14 @@ function fmtBytes(n: number): string {
 }
 
 function sizeBarColor(n: number): string {
-  if (n >= 1024 ** 3)        return '#f48771'
-  if (n >= 100 * 1024 ** 2)  return '#ce9178'
-  return '#4a9cd6'
+  if (n >= 1024 ** 3)        return 'var(--c-red)'
+  if (n >= 100 * 1024 ** 2)  return 'var(--c-orange)'
+  return 'var(--c-steel)'
 }
 
 function sizeTextClass(n: number): string {
-  if (n >= 1024 ** 3)       return 'text-[#f48771]'
-  if (n >= 100 * 1024 ** 2) return 'text-[#ce9178]'
+  if (n >= 1024 ** 3)       return 'text-[var(--c-red)]'
+  if (n >= 100 * 1024 ** 2) return 'text-[var(--c-orange)]'
   return 'text-vs-textDim'
 }
 
@@ -221,7 +221,7 @@ export default function SchemaTree({ connectionId, onTableSelect }: Props) {
         const curSafeMode = mcpOn && connectionId ? getSafeMode(connectionId, db) : 'read_only'
         return (
           <div key={db}>
-            <div style={{ position: 'sticky', top: 0, zIndex: 2, backgroundColor: '#1a1a1c' }}>
+            <div style={{ position: 'sticky', top: 0, zIndex: 2, backgroundColor: 'var(--g-1a1a1c)' }}>
             <div
               className={`flex items-center gap-1 px-2 py-0.5 cursor-pointer rounded mx-1 group
                 ${isActive ? 'bg-vs-selected text-white' : 'hover:bg-vs-hover'}
@@ -238,8 +238,8 @@ export default function SchemaTree({ connectionId, onTableSelect }: Props) {
                   ? <ChevronDown size={13} className="text-vs-textDim shrink-0" />
                   : <ChevronRight size={13} className="text-vs-textDim shrink-0" />
               }
-              <Database size={14} className="text-[#c09030] shrink-0" />
-              <span className="truncate text-vs-text flex-1 min-w-0">{db}</span>
+              <Database size={14} className="text-[var(--c-ochre)] shrink-0" />
+              <span className={`truncate flex-1 min-w-0 ${isActive ? "" : "text-vs-text"}`}>{db}</span>
               {dbTotalSize > 0 && (
                 <span className={`text-[10px] font-mono tabular-nums shrink-0 ${isActive ? 'opacity-70' : sizeTextClass(dbTotalSize)}`}>
                   {fmtBytes(dbTotalSize)}
@@ -269,7 +269,7 @@ export default function SchemaTree({ connectionId, onTableSelect }: Props) {
                         }
                       }
                     }}
-                    className={`flex items-center justify-center w-4 h-4 rounded transition-colors ${mcpOn ? 'text-[#4ec9b0] hover:text-[#f48771]' : 'text-vs-textDim hover:text-[#4ec9b0]'}`}
+                    className={`flex items-center justify-center w-4 h-4 rounded transition-colors ${mcpOn ? 'text-[var(--c-teal)] hover:text-[var(--c-red)]' : 'text-vs-textDim hover:text-[var(--c-teal)]'}`}
                   >
                     <Plug2 size={10} />
                   </button>
@@ -290,7 +290,7 @@ export default function SchemaTree({ connectionId, onTableSelect }: Props) {
                       className="text-[8px] font-mono font-bold px-1 rounded leading-none h-4 flex items-center transition-colors"
                       style={{
                         background: curSafeMode === 'read_only' ? 'rgba(86,156,214,0.2)' : curSafeMode === 'safe' ? 'rgba(78,201,176,0.2)' : 'rgba(244,135,113,0.2)',
-                        color: curSafeMode === 'read_only' ? '#569cd6' : curSafeMode === 'safe' ? '#4ec9b0' : '#f48771',
+                        color: curSafeMode === 'read_only' ? 'var(--c-blue)' : curSafeMode === 'safe' ? 'var(--c-teal)' : 'var(--c-red)',
                       }}
                     >
                       {curSafeMode === 'read_only' ? 'READ' : curSafeMode === 'safe' ? 'SAFE' : 'FULL'}
@@ -326,8 +326,8 @@ export default function SchemaTree({ connectionId, onTableSelect }: Props) {
                             : <ChevronRight size={12} className="text-vs-textDim shrink-0" />
                         }
                         {isView
-                          ? <Eye size={13} className="text-[#4a9cd6] shrink-0" />
-                          : <Table2 size={13} className="text-[#4a9cd6] shrink-0" />
+                          ? <Eye size={13} className="text-[var(--c-steel)] shrink-0" />
+                          : <Table2 size={13} className="text-[var(--c-steel)] shrink-0" />
                         }
                         <span className="truncate text-vs-text flex-1 min-w-0">{tbl.name}</span>
                         {sz > 0 && (
@@ -335,7 +335,7 @@ export default function SchemaTree({ connectionId, onTableSelect }: Props) {
                             <span className={`text-[10px] font-mono w-[52px] text-right tabular-nums ${sizeTextClass(sz)}`}>
                               {fmtBytes(sz)}
                             </span>
-                            <div className="w-10 h-[3px] rounded-full overflow-hidden" style={{ backgroundColor: 'rgba(255,255,255,0.08)' }}>
+                            <div className="w-10 h-[3px] rounded-full overflow-hidden" style={{ backgroundColor: 'color-mix(in srgb, var(--vs-text) 8%, transparent)' }}>
                               <div
                                 className="h-full rounded-full"
                                 style={{ width: `${barPct}%`, backgroundColor: sizeBarColor(sz) }}
@@ -354,13 +354,13 @@ export default function SchemaTree({ connectionId, onTableSelect }: Props) {
                               title={`${col.key === 'PRI' ? 'Primary Key · ' : col.key === 'UNI' ? `Unique · ${col.indexName ?? ''} · ` : col.key === 'MUL' ? (col.refTable ? `FK → ${col.refTable} · ${col.indexName ?? 'Index'} · ` : `${col.indexName ?? 'Index'} · `) : ''}${col.nullable ? 'NULL' : 'NOT NULL'}${col.extra ? ' · ' + col.extra : ''}`}
                             >
                               {col.key === 'PRI'
-                                ? <KeyRound size={11} className="text-[#ffd700] shrink-0" />
+                                ? <KeyRound size={11} className="text-[var(--c-gold)] shrink-0" />
                                 : col.key === 'UNI'
-                                  ? <Key size={11} className="text-[#f48771] shrink-0" />
+                                  ? <Key size={11} className="text-[var(--c-red)] shrink-0" />
                                   : col.key === 'MUL'
                                     ? col.refTable
-                                      ? <Link2 size={11} className="text-[#4ec9b0] shrink-0" />
-                                      : <Hash size={11} className="text-[#569cd6] shrink-0" />
+                                      ? <Link2 size={11} className="text-[var(--c-teal)] shrink-0" />
+                                      : <Hash size={11} className="text-[var(--c-blue)] shrink-0" />
                                     : <Columns3 size={11} className="text-vs-textDim shrink-0" />
                               }
                               <span className="truncate">{col.name}</span>

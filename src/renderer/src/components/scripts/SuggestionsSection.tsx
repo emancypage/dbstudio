@@ -39,7 +39,7 @@ export default function SuggestionsSection({ onOpenScript, activeTable }: Props)
         <SectionGroup
           id="favourites"
           label={t('scripts.favorites')}
-          icon={<Star size={11} className="text-[#ffd700]" />}
+          icon={<Star size={11} className="text-[var(--c-gold)]" />}
           count={favourites.length}
           collapsed={collapsed.has('favourites')}
           onToggle={() => toggle('favourites')}
@@ -54,7 +54,7 @@ export default function SuggestionsSection({ onOpenScript, activeTable }: Props)
         <SectionGroup
           id="recent"
           label={t('scripts.recent')}
-          icon={<Clock size={11} className="text-[#4a9cd6]" />}
+          icon={<Clock size={11} className="text-[var(--c-steel)]" />}
           count={recent.length}
           collapsed={collapsed.has('recent')}
           onToggle={() => toggle('recent')}
@@ -69,7 +69,7 @@ export default function SuggestionsSection({ onOpenScript, activeTable }: Props)
         <SectionGroup
           id="contextual"
           label={activeTable ? `${t('scripts.scopeTable')}: ${activeTable}` : `${t('scripts.scopeDb')}: ${activeDatabase}`}
-          icon={<LayoutGrid size={11} className="text-[#4ec9b0]" />}
+          icon={<LayoutGrid size={11} className="text-[var(--c-teal)]" />}
           count={contextual.length}
           collapsed={collapsed.has('contextual')}
           onToggle={() => toggle('contextual')}

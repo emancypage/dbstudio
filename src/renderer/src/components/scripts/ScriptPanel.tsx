@@ -285,7 +285,7 @@ export default function ScriptPanel({ onOpenScript, activeTable }: Props) {
               key={dbKey}
               id={dbKey}
               label={dbName}
-              icon={<Database size={11} className="text-[#c09030]" />}
+              icon={<Database size={11} className="text-[var(--c-ochre)]" />}
               count={totalCount}
               dimmed={readonlyCount === totalCount}
               collapsed={!expanded}
@@ -323,7 +323,7 @@ export default function ScriptPanel({ onOpenScript, activeTable }: Props) {
                     key={tableKey}
                     id={tableKey}
                     label={tableName}
-                    icon={<Table2 size={11} className="text-[#4a9cd6]" />}
+                    icon={<Table2 size={11} className="text-[var(--c-steel)]" />}
                     count={tableScripts.length}
                     dimmed={tableReadonly}
                     collapsed={!tableExpanded}
@@ -553,7 +553,7 @@ function ScriptRow({ script, indent, icon, readonly, isRenaming, renameValue, on
       onClick={!isRenaming ? onClick : undefined}
     >
       {readonly
-        ? <Eye size={12} className="text-[#c09030] shrink-0 opacity-70" />
+        ? <Eye size={12} className="text-[var(--c-ochre)] shrink-0 opacity-70" />
         : (icon ?? <FileCode2 size={12} className="text-vs-textDim shrink-0" />)
       }
       {isRenaming ? (

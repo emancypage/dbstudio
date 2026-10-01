@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
+import { withAlpha } from '@renderer/lib/theme'
 import type { QueryLogEntry, QueryLogKind, QueryLogStatus, QueryLogGrade, QueryLogPlan, ExportLogInfo, QueryLogFilter } from '@shared/types'
 import { runExport } from '@renderer/lib/exportRunner'
 import { useToast } from '@renderer/context/ToastContext'
@@ -42,16 +43,16 @@ function sessionDuration(startedAt: number | undefined, t: (key: string, opts?: 
 // ─── Kind chip ────────────────────────────────────────────────────────────────
 
 const KIND_STYLE: Record<QueryLogKind, { bg: string; fg: string }> = {
-  SELECT:  { bg: '#4ec9b018', fg: '#4ec9b0' },
-  UPDATE:  { bg: '#c586c018', fg: '#c586c0' },
-  INSERT:  { bg: '#569cd618', fg: '#569cd6' },
-  DELETE:  { bg: '#f4877118', fg: '#f48771' },
-  DDL:     { bg: '#e0af6818', fg: '#e0af68' },
-  EXPLAIN: { bg: '#ffd70018', fg: '#ffd700' },
-  BEGIN:   { bg: '#ffffff0a', fg: '#666' },
-  CONNECT: { bg: '#ffffff0a', fg: '#666' },
-  EXPORT:  { bg: '#4fc1ff18', fg: '#4fc1ff' },
-  OTHER:   { bg: '#ffffff0a', fg: '#666' },
+  SELECT:  { bg: 'color-mix(in srgb, var(--c-teal) 9.4%, transparent)', fg: 'var(--c-teal)' },
+  UPDATE:  { bg: 'color-mix(in srgb, var(--c-purple) 9.4%, transparent)', fg: 'var(--c-purple)' },
+  INSERT:  { bg: 'color-mix(in srgb, var(--c-blue) 9.4%, transparent)', fg: 'var(--c-blue)' },
+  DELETE:  { bg: 'color-mix(in srgb, var(--c-red) 9.4%, transparent)', fg: 'var(--c-red)' },
+  DDL:     { bg: 'color-mix(in srgb, var(--c-amber) 9.4%, transparent)', fg: 'var(--c-amber)' },
+  EXPLAIN: { bg: 'color-mix(in srgb, var(--c-gold) 9.4%, transparent)', fg: 'var(--c-gold)' },
+  BEGIN:   { bg: '#ffffff0a', fg: 'var(--g-666666)' },
+  CONNECT: { bg: '#ffffff0a', fg: 'var(--g-666666)' },
+  EXPORT:  { bg: 'color-mix(in srgb, var(--c-cyan) 9.4%, transparent)', fg: 'var(--c-cyan)' },
+  OTHER:   { bg: '#ffffff0a', fg: 'var(--g-666666)' },
 }
 
 function KindChip({ kind }: { kind: QueryLogKind }) {
@@ -67,10 +68,10 @@ function KindChip({ kind }: { kind: QueryLogKind }) {
 // ─── Status badge ──────────────────────────────────────────────────────────────
 
 const STATUS_COLOR: Record<QueryLogStatus, string> = {
-  ok: '#4ec9b0',
-  slow: '#e0af68',
-  error: '#f48771',
-  cancelled: '#666',
+  ok: 'var(--c-teal)',
+  slow: 'var(--c-amber)',
+  error: 'var(--c-red)',
+  cancelled: 'var(--g-666666)',
 }
 const STATUS_LABEL: Record<QueryLogStatus, string> = {
   ok: 'OK', slow: 'SLOW', error: 'ERROR', cancelled: 'CANCELLED',
@@ -80,7 +81,7 @@ function StatusBadge({ status }: { status: QueryLogStatus }) {
   const c = STATUS_COLOR[status]
   return (
     <span className="inline-flex items-center gap-1.5 px-[7px] py-[2px] rounded text-[10px] font-semibold tracking-wider"
-      style={{ background: `${c}18`, color: c }}>
+      style={{ background: withAlpha(c, 9), color: c }}>
       <span className="w-[6px] h-[6px] rounded-full shrink-0" style={{ background: c }} />
       {STATUS_LABEL[status]}
     </span>
@@ -90,12 +91,12 @@ function StatusBadge({ status }: { status: QueryLogStatus }) {
 // ─── Grade badge ──────────────────────────────────────────────────────────────
 
 const GRADE_STYLE: Record<QueryLogGrade, { bg: string; fg: string; labelKey: string }> = {
-  A: { bg: '#4ec9b018', fg: '#4ec9b0', labelKey: 'queryLog.gradeA' },
-  B: { bg: '#569cd618', fg: '#569cd6', labelKey: 'queryLog.gradeB' },
-  C: { bg: '#e0af6818', fg: '#e0af68', labelKey: 'queryLog.gradeC' },
-  D: { bg: '#f4877118', fg: '#f48771', labelKey: 'queryLog.gradeD' },
-  F: { bg: '#f4877130', fg: '#f48771', labelKey: 'queryLog.gradeF' },
-  '?': { bg: '#ffffff0a', fg: '#666', labelKey: 'queryLog.gradeUnknown' },
+  A: { bg: 'color-mix(in srgb, var(--c-teal) 9.4%, transparent)', fg: 'var(--c-teal)', labelKey: 'queryLog.gradeA' },
+  B: { bg: 'color-mix(in srgb, var(--c-blue) 9.4%, transparent)', fg: 'var(--c-blue)', labelKey: 'queryLog.gradeB' },
+  C: { bg: 'color-mix(in srgb, var(--c-amber) 9.4%, transparent)', fg: 'var(--c-amber)', labelKey: 'queryLog.gradeC' },
+  D: { bg: 'color-mix(in srgb, var(--c-red) 9.4%, transparent)', fg: 'var(--c-red)', labelKey: 'queryLog.gradeD' },
+  F: { bg: 'color-mix(in srgb, var(--c-red) 18.8%, transparent)', fg: 'var(--c-red)', labelKey: 'queryLog.gradeF' },
+  '?': { bg: '#ffffff0a', fg: 'var(--g-666666)', labelKey: 'queryLog.gradeUnknown' },
 }
 
 function GradeBadge({ grade }: { grade: QueryLogGrade }) {
@@ -103,7 +104,7 @@ function GradeBadge({ grade }: { grade: QueryLogGrade }) {
   const { bg, fg, labelKey } = GRADE_STYLE[grade]
   return (
     <span className="inline-flex items-center gap-1.5 px-[7px] py-[2px] rounded text-[10px] font-bold"
-      style={{ background: bg, color: fg, border: `1px solid ${fg}33` }}>
+      style={{ background: bg, color: fg, border: `1px solid ${withAlpha(fg, 20)}` }}>
       <span className="text-[13px] leading-none">{grade}</span>
       <span className="font-normal text-[9px] tracking-wider uppercase">{t(labelKey as any)}</span>
     </span>
@@ -121,7 +122,7 @@ function SqlRowPreview({ sql, kind }: { sql: string; kind: QueryLogKind }) {
   return (
     <>
       <span style={{ color: fg, fontWeight: 700 }}>{first}</span>
-      <span style={{ color: '#c0c0c0' }}>{rest}</span>
+      <span style={{ color: 'var(--g-c0c0c0)' }}>{rest}</span>
     </>
   )
 }
@@ -143,12 +144,12 @@ function SqlHighlight({ sql }: { sql: string }) {
   let key = 0
   while ((m = re.exec(sql)) !== null) {
     const t = m[0]
-    let color = '#d4d4d4'
-    if (/^`.*`$/.test(t) || /^"[^"]+"$/.test(t)) color = '#9cdcfe'
-    else if (/^'.*'$/.test(t)) color = '#ce9178'
-    else if (/^--/.test(t)) color = '#6a9955'
-    else if (/^\d+$/.test(t)) color = '#b5cea8'
-    else if (KW.has(t.toUpperCase())) color = '#569cd6'
+    let color = 'var(--g-d4d4d4)'
+    if (/^`.*`$/.test(t) || /^"[^"]+"$/.test(t)) color = 'var(--c-sky)'
+    else if (/^'.*'$/.test(t)) color = 'var(--c-orange)'
+    else if (/^--/.test(t)) color = 'var(--c-comment)'
+    else if (/^\d+$/.test(t)) color = 'var(--c-green)'
+    else if (KW.has(t.toUpperCase())) color = 'var(--c-blue)'
     parts.push(<span key={key++} style={{ color }}>{t}</span>)
   }
   return <>{parts}</>
@@ -157,7 +158,7 @@ function SqlHighlight({ sql }: { sql: string }) {
 // ─── Plan timeline ─────────────────────────────────────────────────────────────
 
 const SCAN_COLOR: Record<string, string> = {
-  pk: '#4ec9b0', index: '#4ec9b0', range: '#e0af68', full: '#f48771', meta: '#666',
+  pk: 'var(--c-teal)', index: 'var(--c-teal)', range: 'var(--c-amber)', full: 'var(--c-red)', meta: 'var(--g-666666)',
 }
 const SCAN_LABEL: Record<string, string> = {
   pk: 'pk scan', index: 'index scan', range: 'range scan', full: 'full scan', meta: 'meta',
@@ -165,20 +166,20 @@ const SCAN_LABEL: Record<string, string> = {
 
 function PlanTimeline({ plan }: { plan: QueryLogPlan }) {
   const { t } = useTranslation()
-  const scanColor = SCAN_COLOR[plan.scan] ?? '#666'
+  const scanColor = SCAN_COLOR[plan.scan] ?? 'var(--g-666666)'
   return (
-    <div className="flex items-center gap-2 text-[10.5px] font-mono" style={{ color: '#858585' }}>
-      <span className="text-[9px] uppercase tracking-wider font-sans font-medium" style={{ color: '#555' }}>{t('queryLog.planLabel')}</span>
-      <span style={{ color: '#c586c0' }}>parse</span>
+    <div className="flex items-center gap-2 text-[10.5px] font-mono" style={{ color: 'var(--g-858585)' }}>
+      <span className="text-[9px] uppercase tracking-wider font-sans font-medium" style={{ color: 'var(--g-555555)' }}>{t('queryLog.planLabel')}</span>
+      <span style={{ color: 'var(--c-purple)' }}>parse</span>
       <span>→</span>
-      <span style={{ color: '#569cd6' }}>plan</span>
+      <span style={{ color: 'var(--c-blue)' }}>plan</span>
       <span>→</span>
       <span style={{ color: scanColor }}>{SCAN_LABEL[plan.scan] ?? plan.scan}</span>
       <span>→</span>
-      <span style={{ color: '#d4d4d4' }}>fetch · {plan.rows.toLocaleString()} {t('queryLog.rows')}</span>
+      <span style={{ color: 'var(--g-d4d4d4)' }}>fetch · {plan.rows.toLocaleString()} {t('queryLog.rows')}</span>
       <div className="flex-1" />
-      <span style={{ color: '#555' }}>{t('queryLog.planCost')}</span>
-      <span style={{ color: '#4ec9b0' }}>{plan.cost.toFixed(2)}</span>
+      <span style={{ color: 'var(--g-555555)' }}>{t('queryLog.planCost')}</span>
+      <span style={{ color: 'var(--c-teal)' }}>{plan.cost.toFixed(2)}</span>
     </div>
   )
 }
@@ -223,18 +224,18 @@ function ExportDetails({ entry, info }: { entry: QueryLogEntry; info: ExportLogI
   const btn = 'flex items-center gap-1.5 px-2.5 py-[3px] rounded text-[10px] font-medium transition-opacity disabled:opacity-40 shrink-0'
 
   return (
-    <div className="px-3.5 py-2.5 shrink-0 flex flex-col gap-2" style={{ borderBottom: '1px solid #333' }}>
+    <div className="px-3.5 py-2.5 shrink-0 flex flex-col gap-2" style={{ borderBottom: '1px solid var(--g-333333)' }}>
       <div className="flex items-center gap-2 min-w-0">
         <span className="px-[5px] py-[1px] rounded text-[9px] font-bold tracking-wider shrink-0"
-          style={{ background: '#4fc1ff18', color: '#4fc1ff' }}>{info.format.toUpperCase()}</span>
-        <span className="text-[11px] shrink-0" style={{ color: '#d4d4d4' }}>{t(SCOPE_KEY[info.scope] as any)}</span>
-        <span className="text-[11px] shrink-0" style={{ color: '#555' }}>·</span>
-        <span className="text-[9px] uppercase tracking-wider shrink-0" style={{ color: '#555' }}>{t('queryLog.exportFile')}</span>
-        <span className="font-mono text-[11px] truncate min-w-0" style={{ color: '#9cdcfe' }} title={info.filePath}>{info.filePath}</span>
+          style={{ background: 'color-mix(in srgb, var(--c-cyan) 9.4%, transparent)', color: 'var(--c-cyan)' }}>{info.format.toUpperCase()}</span>
+        <span className="text-[11px] shrink-0" style={{ color: 'var(--g-d4d4d4)' }}>{t(SCOPE_KEY[info.scope] as any)}</span>
+        <span className="text-[11px] shrink-0" style={{ color: 'var(--g-555555)' }}>·</span>
+        <span className="text-[9px] uppercase tracking-wider shrink-0" style={{ color: 'var(--g-555555)' }}>{t('queryLog.exportFile')}</span>
+        <span className="font-mono text-[11px] truncate min-w-0" style={{ color: 'var(--c-sky)' }} title={info.filePath}>{info.filePath}</span>
       </div>
       <div className="flex items-center gap-2">
         <button onClick={() => void window.api.files.reveal(info.filePath)} className={btn}
-          style={{ background: '#2d2d2d', border: '1px solid #444', color: '#d4d4d4' }}>
+          style={{ background: 'var(--g-2d2d2d)', border: '1px solid var(--g-444444)', color: 'var(--g-d4d4d4)' }}>
           {t('queryLog.exportShowFile')}
         </button>
         <button onClick={() => void repeat()} disabled={!canRepeat} className={`${btn} text-white hover:opacity-80`}
@@ -246,7 +247,7 @@ function ExportDetails({ entry, info }: { entry: QueryLogEntry; info: ExportLogI
           {repeating !== null ? repeating.toLocaleString() : t('queryLog.exportRepeat')}
         </button>
         {!info.repeatable && (
-          <span className="text-[10px] truncate" style={{ color: '#858585' }}>{t('queryLog.exportNotRepeatable')}</span>
+          <span className="text-[10px] truncate" style={{ color: 'var(--g-858585)' }}>{t('queryLog.exportNotRepeatable')}</span>
         )}
       </div>
     </div>
@@ -280,33 +281,33 @@ function QueryDetail({
     && !['EXPLAIN', 'CONNECT', 'BEGIN', 'EXPORT', 'OTHER'].includes(entry.kind ?? 'OTHER')
 
   const meta = [
-    { label: t('queryLog.labelDuration'), value: fmtDur(entry.durationMs, t as (key: string, opts?: Record<string, unknown>) => string), color: entry.status === 'slow' ? '#e0af68' : '#d4d4d4', mono: true },
-    { label: t('queryLog.labelRows'), value: entry.rowCount !== null ? entry.rowCount.toLocaleString() : '—', color: '#d4d4d4', mono: true },
-    { label: t('queryLog.labelDatabase'), value: entry.database ?? '—', color: '#4ec9b0', mono: true },
-    { label: t('queryLog.labelUser'), value: entry.user ?? '—', color: '#c586c0', mono: true },
-    { label: t('queryLog.source'), value: entry.sourceLabel, color: '#d4d4d4', mono: false },
-    { label: t('queryLog.labelTx'), value: entry.tx ? 'TX' : '—', color: (entry.tx ?? false) ? '#c586c0' : '#555', mono: true },
-    { label: t('queryLog.labelMethod'), value: entry.plan ? `${entry.plan.scan} scan` : '—', color: '#d4d4d4', mono: true },
-    { label: t('queryLog.labelCost'), value: entry.plan ? entry.plan.cost.toFixed(2) : '—', color: '#4ec9b0', mono: true },
+    { label: t('queryLog.labelDuration'), value: fmtDur(entry.durationMs, t as (key: string, opts?: Record<string, unknown>) => string), color: entry.status === 'slow' ? 'var(--c-amber)' : 'var(--g-d4d4d4)', mono: true },
+    { label: t('queryLog.labelRows'), value: entry.rowCount !== null ? entry.rowCount.toLocaleString() : '—', color: 'var(--g-d4d4d4)', mono: true },
+    { label: t('queryLog.labelDatabase'), value: entry.database ?? '—', color: 'var(--c-teal)', mono: true },
+    { label: t('queryLog.labelUser'), value: entry.user ?? '—', color: 'var(--c-purple)', mono: true },
+    { label: t('queryLog.source'), value: entry.sourceLabel, color: 'var(--g-d4d4d4)', mono: false },
+    { label: t('queryLog.labelTx'), value: entry.tx ? 'TX' : '—', color: (entry.tx ?? false) ? 'var(--c-purple)' : 'var(--g-555555)', mono: true },
+    { label: t('queryLog.labelMethod'), value: entry.plan ? `${entry.plan.scan} scan` : '—', color: 'var(--g-d4d4d4)', mono: true },
+    { label: t('queryLog.labelCost'), value: entry.plan ? entry.plan.cost.toFixed(2) : '—', color: 'var(--c-teal)', mono: true },
   ]
 
   return (
-    <div className="flex flex-col h-full" style={{ background: '#252526' }}>
+    <div className="flex flex-col h-full" style={{ background: 'var(--g-252526)' }}>
       {/* header */}
-      <div className="flex items-center gap-2 px-3.5 py-2.5 shrink-0" style={{ borderBottom: '1px solid #333' }}>
+      <div className="flex items-center gap-2 px-3.5 py-2.5 shrink-0" style={{ borderBottom: '1px solid var(--g-333333)' }}>
         <KindChip kind={entry.kind ?? 'OTHER'} />
         <StatusBadge status={entry.status ?? 'ok'} />
-        <span className="font-mono text-[11px]" style={{ color: '#858585' }}>{fmtTime(entry.ranAt)}</span>
+        <span className="font-mono text-[11px]" style={{ color: 'var(--g-858585)' }}>{fmtTime(entry.ranAt)}</span>
         <div className="flex-1" />
         {canExplain && (
           <button
             onClick={onExplain}
             disabled={explaining}
             className="flex items-center gap-1.5 px-2.5 py-[3px] rounded text-[10px] font-medium transition-opacity disabled:opacity-50"
-            style={{ background: '#2d2d2d', border: '1px solid #444', color: '#e0af68' }}
+            style={{ background: 'var(--g-2d2d2d)', border: '1px solid var(--g-444444)', color: 'var(--c-amber)' }}
           >
             {explaining ? (
-              <span className="w-[9px] h-[9px] rounded-full border-[1.5px] border-[#e0af68] border-t-transparent animate-spin" />
+              <span className="w-[9px] h-[9px] rounded-full border-[1.5px] border-[var(--c-amber)] border-t-transparent animate-spin" />
             ) : (
               <svg width="10" height="10" viewBox="0 0 16 16" fill="none">
                 <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.3"/>
@@ -333,7 +334,7 @@ function QueryDetail({
             onClick={() => onRunSql(entry.sql)}
             title={t('queryLog.runAgainHint')}
             className="flex items-center gap-1.5 px-2.5 py-[3px] rounded text-[10px] font-medium transition-opacity hover:opacity-80"
-            style={{ background: '#2d2d2d', border: '1px solid #444', color: '#4ec9b0' }}
+            style={{ background: 'var(--g-2d2d2d)', border: '1px solid var(--g-444444)', color: 'var(--c-teal)' }}
           >
             <svg width="10" height="10" viewBox="0 0 16 16" fill="none">
               <path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5V5h-2.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
@@ -345,7 +346,7 @@ function QueryDetail({
           <button
             onClick={() => onOpenScript(entry.scriptId!)}
             className="flex items-center gap-1.5 px-2.5 py-[3px] rounded text-[10px] font-medium transition-opacity hover:opacity-80"
-            style={{ background: '#2d2d2d', border: '1px solid #444', color: '#d4d4d4' }}
+            style={{ background: 'var(--g-2d2d2d)', border: '1px solid var(--g-444444)', color: 'var(--g-d4d4d4)' }}
           >
             <svg width="10" height="10" viewBox="0 0 16 16" fill="none">
               <path d="M4 1.5h5.5L13 5v9.5H4z M9 1.5V5h4" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
@@ -357,8 +358,8 @@ function QueryDetail({
           <button
             onClick={onDelete}
             title={t('queryLog.deleteEntry')}
-            className="w-[22px] h-[22px] flex items-center justify-center rounded transition-colors hover:bg-[#f4877118]"
-            style={{ border: '1px solid #444', color: '#f48771' }}
+            className="w-[22px] h-[22px] flex items-center justify-center rounded transition-colors hover:bg-[color-mix(in_srgb,var(--c-red)_9.4%,transparent)]"
+            style={{ border: '1px solid var(--g-444444)', color: 'var(--c-red)' }}
           >
             <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
               <path d="M3 4H13M5 4V13H11V4M6 4V2H10V4" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
@@ -368,10 +369,10 @@ function QueryDetail({
       </div>
 
       {/* metadata grid */}
-      <div className="px-3.5 py-2.5 shrink-0 grid grid-cols-4 gap-x-4 gap-y-2.5" style={{ borderBottom: '1px solid #333' }}>
+      <div className="px-3.5 py-2.5 shrink-0 grid grid-cols-4 gap-x-4 gap-y-2.5" style={{ borderBottom: '1px solid var(--g-333333)' }}>
         {meta.map((f) => (
           <div key={f.label}>
-            <div className="text-[9px] uppercase tracking-wider mb-[3px]" style={{ color: '#555' }}>{f.label}</div>
+            <div className="text-[9px] uppercase tracking-wider mb-[3px]" style={{ color: 'var(--g-555555)' }}>{f.label}</div>
             <div className="text-[12px] font-medium truncate" style={{ color: f.color, fontFamily: f.mono ? 'var(--mono, monospace)' : 'inherit' }}>
               {f.value}
             </div>
@@ -382,13 +383,13 @@ function QueryDetail({
       {entry.export && <ExportDetails entry={entry} info={entry.export} />}
 
       {/* SQL block */}
-      <div className="relative flex-1 overflow-auto px-3.5 py-3" style={{ background: '#1e1e1e', borderBottom: '1px solid #333' }}>
-        <div className="text-[9px] uppercase tracking-wider mb-2 font-sans font-medium" style={{ color: '#555' }}>SQL</div>
+      <div className="relative flex-1 overflow-auto px-3.5 py-3" style={{ background: 'var(--g-1e1e1e)', borderBottom: '1px solid var(--g-333333)' }}>
+        <div className="text-[9px] uppercase tracking-wider mb-2 font-sans font-medium" style={{ color: 'var(--g-555555)' }}>SQL</div>
         <button
           onClick={handleCopy}
           title={t('common.copy') + ' SQL'}
           className="absolute top-2.5 right-2.5 w-6 h-6 flex items-center justify-center rounded transition-colors"
-          style={{ background: '#2d2d2d', border: '1px solid #444', color: copied ? '#4ec9b0' : '#858585' }}
+          style={{ background: 'var(--g-2d2d2d)', border: '1px solid var(--g-444444)', color: copied ? 'var(--c-teal)' : 'var(--g-858585)' }}
         >
           {copied ? (
             <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
@@ -407,7 +408,7 @@ function QueryDetail({
 
         {entry.error && (
           <div className="mt-3 p-3 rounded flex gap-2.5 text-[11px]"
-            style={{ background: '#f4877114', border: '1px solid #f4877144', color: '#f48771' }}>
+            style={{ background: 'color-mix(in srgb, var(--c-red) 7.8%, transparent)', border: '1px solid color-mix(in srgb, var(--c-red) 26.7%, transparent)', color: 'var(--c-red)' }}>
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" className="shrink-0 mt-px">
               <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.4"/>
               <path d="M8 4V9M8 11.5V11.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
@@ -421,15 +422,15 @@ function QueryDetail({
       </div>
 
       {/* plan + grade + hints footer */}
-      <div className="shrink-0 px-3.5 py-2 flex flex-col gap-2" style={{ background: '#252526' }}>
+      <div className="shrink-0 px-3.5 py-2 flex flex-col gap-2" style={{ background: 'var(--g-252526)' }}>
         {entry.plan && <PlanTimeline plan={entry.plan} />}
         <div className="flex items-start gap-3">
           <GradeBadge grade={entry.grade ?? '?'} />
           {(entry.hints?.length ?? 0) > 0 && (
             <ul className="flex flex-col gap-1 min-w-0">
               {entry.hints.map((h, i) => (
-                <li key={i} className="flex items-start gap-1.5 text-[10px]" style={{ color: '#858585' }}>
-                  <span className="shrink-0 mt-px" style={{ color: '#e0af68' }}>›</span>
+                <li key={i} className="flex items-start gap-1.5 text-[10px]" style={{ color: 'var(--g-858585)' }}>
+                  <span className="shrink-0 mt-px" style={{ color: 'var(--c-amber)' }}>›</span>
                   {h}
                 </li>
               ))}
@@ -466,7 +467,7 @@ function Sparkline({ entries, selectedId, onSelect }: {
 
   return (
     <div className="flex items-center gap-1.5 shrink-0">
-      <span className="text-[9px] uppercase tracking-wider select-none cursor-help" style={{ color: '#555' }} title={t('queryLog.sparkHint')}>
+      <span className="text-[9px] uppercase tracking-wider select-none cursor-help" style={{ color: 'var(--g-555555)' }} title={t('queryLog.sparkHint')}>
         {t('queryLog.sparkLabel', { n: last.length })}
       </span>
       <div className="flex items-end gap-px h-5" onMouseLeave={() => setHover(null)}>
@@ -488,7 +489,7 @@ function Sparkline({ entries, selectedId, onSelect }: {
                 width: '100%', height: h, borderRadius: 1,
                 background: sparkColor(e),
                 opacity: sel || hover?.entry.id === e.id ? 1 : 0.7,
-                outline: sel ? '1px solid #d4d4d4' : 'none', outlineOffset: 1,
+                outline: sel ? '1px solid var(--g-d4d4d4)' : 'none', outlineOffset: 1,
               }} />
             </span>
           )
@@ -499,30 +500,30 @@ function Sparkline({ entries, selectedId, onSelect }: {
         <div className="fixed z-50 pointer-events-none rounded shadow-2xl text-[10.5px] flex flex-col gap-1"
           style={{
             left: Math.min(Math.max(8, hover.x - 150), window.innerWidth - 308), top: hover.y + 6, width: 300,
-            background: '#252526', border: '1px solid #454545', padding: '7px 9px', fontFamily: 'var(--sans, sans-serif)',
+            background: 'var(--g-252526)', border: '1px solid var(--g-454545)', padding: '7px 9px', fontFamily: 'var(--sans, sans-serif)',
           }}>
           <div className="flex items-center gap-1.5">
             <KindChip kind={hover.entry.kind ?? 'OTHER'} />
             <StatusBadge status={hover.entry.status ?? 'ok'} />
-            <span className="ml-auto font-mono" style={{ color: '#858585' }}>{fmtDateTime(hover.entry.ranAt)}</span>
+            <span className="ml-auto font-mono" style={{ color: 'var(--g-858585)' }}>{fmtDateTime(hover.entry.ranAt)}</span>
           </div>
-          <div className="flex items-center gap-3 font-mono" style={{ color: '#d4d4d4' }}>
-            <span><span style={{ color: '#666' }}>{t('queryLog.labelDuration')} </span>
+          <div className="flex items-center gap-3 font-mono" style={{ color: 'var(--g-d4d4d4)' }}>
+            <span><span style={{ color: 'var(--g-666666)' }}>{t('queryLog.labelDuration')} </span>
               <span style={{ color: sparkColor(hover.entry) }}>{fmtDur(hover.entry.durationMs, tt)}</span></span>
-            <span><span style={{ color: '#666' }}>{t('queryLog.labelRows')} </span>
+            <span><span style={{ color: 'var(--g-666666)' }}>{t('queryLog.labelRows')} </span>
               {hover.entry.rowCount != null ? hover.entry.rowCount.toLocaleString() : '—'}</span>
-            {hover.entry.database && <span className="truncate" style={{ color: '#4ec9b0' }}>{hover.entry.database}</span>}
+            {hover.entry.database && <span className="truncate" style={{ color: 'var(--c-teal)' }}>{hover.entry.database}</span>}
           </div>
           {hover.entry.sourceLabel && (
-            <div className="truncate" style={{ color: '#858585' }}>{t('queryLog.source')}: {hover.entry.sourceLabel}</div>
+            <div className="truncate" style={{ color: 'var(--g-858585)' }}>{t('queryLog.source')}: {hover.entry.sourceLabel}</div>
           )}
-          <div className="font-mono truncate" style={{ color: '#c0c0c0' }}>
+          <div className="font-mono truncate" style={{ color: 'var(--g-c0c0c0)' }}>
             <SqlRowPreview sql={hover.entry.sql} kind={hover.entry.kind ?? 'OTHER'} />
           </div>
           {hover.entry.error && (
-            <div className="font-mono line-clamp-2 break-all" style={{ color: '#f48771' }}>{hover.entry.error.split('\n')[0]}</div>
+            <div className="font-mono line-clamp-2 break-all" style={{ color: 'var(--c-red)' }}>{hover.entry.error.split('\n')[0]}</div>
           )}
-          <div className="text-[9px]" style={{ color: '#555' }}>{t('queryLog.sparkClick')}</div>
+          <div className="text-[9px]" style={{ color: 'var(--g-555555)' }}>{t('queryLog.sparkClick')}</div>
         </div>
       )}
     </div>
@@ -758,10 +759,10 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
 
   const FILTERS: { k: Filter; label: string; color?: string }[] = [
     { k: 'all',    label: t('queryLog.filterAll') },
-    { k: 'mine',   label: t('queryLog.filterMine'),   color: '#4fc1ff' },
-    { k: 'errors', label: t('queryLog.filterErrors'), color: '#f48771' },
-    { k: 'slow',   label: t('queryLog.filterSlow'),   color: '#e0af68' },
-    { k: 'writes', label: t('queryLog.filterWrites'), color: '#c586c0' },
+    { k: 'mine',   label: t('queryLog.filterMine'),   color: 'var(--c-cyan)' },
+    { k: 'errors', label: t('queryLog.filterErrors'), color: 'var(--c-red)' },
+    { k: 'slow',   label: t('queryLog.filterSlow'),   color: 'var(--c-amber)' },
+    { k: 'writes', label: t('queryLog.filterWrites'), color: 'var(--c-purple)' },
   ]
 
   const PERIODS: { k: Period; label: string }[] = [
@@ -772,18 +773,18 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
   ]
 
   const dateInputStyle: React.CSSProperties = {
-    background: '#2d2d2d', border: '1px solid #444', color: '#d4d4d4', colorScheme: 'dark',
+    background: 'var(--g-2d2d2d)', border: '1px solid var(--g-444444)', color: 'var(--g-d4d4d4)', colorScheme: 'dark',
     fontSize: 10, height: 22, padding: '0 4px', borderRadius: 3, fontFamily: 'monospace',
   }
 
   return (
-    <div className="flex flex-col h-full" style={{ background: '#1e1e1e', color: '#d4d4d4', fontFamily: 'var(--sans, sans-serif)' }}>
+    <div className="flex flex-col h-full" style={{ background: 'var(--g-1e1e1e)', color: 'var(--g-d4d4d4)', fontFamily: 'var(--sans, sans-serif)' }}>
 
       {/* ── Toolbar ── */}
-      <div className="flex items-center gap-1.5 px-2 py-[5px] shrink-0 flex-wrap" style={{ borderBottom: '1px solid #333', background: '#1e1e1e' }}>
+      <div className="flex items-center gap-1.5 px-2 py-[5px] shrink-0 flex-wrap" style={{ borderBottom: '1px solid var(--g-333333)', background: 'var(--g-1e1e1e)' }}>
 
         {/* period segmented control */}
-        <div className="flex items-center h-[22px] rounded overflow-hidden shrink-0" style={{ border: '1px solid #333' }}>
+        <div className="flex items-center h-[22px] rounded overflow-hidden shrink-0" style={{ border: '1px solid var(--g-333333)' }}>
           {PERIODS.map((p, i) => {
             const active = period === p.k
             return (
@@ -791,8 +792,8 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
                 className="px-[8px] h-full text-[10px] transition-colors"
                 style={{
                   background: active ? '#0e7490' : 'transparent',
-                  color: active ? '#fff' : '#858585',
-                  borderLeft: i > 0 ? '1px solid #333' : 'none',
+                  color: active ? '#fff' : 'var(--g-858585)',
+                  borderLeft: i > 0 ? '1px solid var(--g-333333)' : 'none',
                 }}>
                 {p.label}
               </button>
@@ -800,7 +801,7 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
           })}
           <button onClick={() => setPeriod('custom')} title={t('queryLog.periodCustom')}
             className="px-[7px] h-full flex items-center transition-colors"
-            style={{ background: period === 'custom' ? '#0e7490' : 'transparent', color: period === 'custom' ? '#fff' : '#858585', borderLeft: '1px solid #333' }}>
+            style={{ background: period === 'custom' ? '#0e7490' : 'transparent', color: period === 'custom' ? '#fff' : 'var(--g-858585)', borderLeft: '1px solid var(--g-333333)' }}>
             <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
               <rect x="2" y="3" width="12" height="11" rx="1.5" stroke="currentColor" strokeWidth="1.3"/>
               <path d="M2 6.5H14M5 1.5V4M11 1.5V4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
@@ -809,7 +810,7 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
         </div>
 
         {period === 'custom' && (
-          <div className="flex items-center gap-1 text-[10px] shrink-0" style={{ color: '#858585' }}>
+          <div className="flex items-center gap-1 text-[10px] shrink-0" style={{ color: 'var(--g-858585)' }}>
             <span>{t('queryLog.dateFrom')}</span>
             <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} style={dateInputStyle} />
             <span>{t('queryLog.dateTo')}</span>
@@ -817,7 +818,7 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
           </div>
         )}
 
-        <span className="w-px h-4 shrink-0" style={{ background: '#333' }} />
+        <span className="w-px h-4 shrink-0" style={{ background: 'var(--g-333333)' }} />
 
         {/* filter chips */}
         {FILTERS.map((f) => {
@@ -826,13 +827,13 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
             <button key={f.k} onClick={() => setFilter(f.k)}
               className="flex items-center gap-1 px-[7px] h-[22px] rounded text-[10px] transition-colors"
               style={{
-                background: active ? '#2d2d2d' : 'transparent',
-                border: `1px solid ${active ? '#555' : '#333'}`,
-                color: active ? '#d4d4d4' : '#858585',
+                background: active ? 'var(--g-2d2d2d)' : 'transparent',
+                border: `1px solid ${active ? 'var(--g-555555)' : 'var(--g-333333)'}`,
+                color: active ? 'var(--g-d4d4d4)' : 'var(--g-858585)',
               }}>
               {f.color && <span className="w-[5px] h-[5px] rounded-full shrink-0" style={{ background: f.color }} />}
               {f.label}
-              <span className="px-1 rounded text-[9px] font-bold font-mono" style={{ background: '#333', color: '#666' }}>
+              <span className="px-1 rounded text-[9px] font-bold font-mono" style={{ background: 'var(--g-333333)', color: 'var(--g-666666)' }}>
                 {counts[f.k].toLocaleString()}
               </span>
             </button>
@@ -841,14 +842,14 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
 
         {/* search */}
         <div className="flex items-center gap-1.5 h-[22px] flex-1 min-w-[100px] max-w-[260px] px-2 rounded"
-          style={{ background: '#2d2d2d', border: '1px solid #333' }}>
+          style={{ background: 'var(--g-2d2d2d)', border: '1px solid var(--g-333333)' }}>
           <svg width="10" height="10" viewBox="0 0 16 16" fill="none">
-            <circle cx="7" cy="7" r="4.5" stroke="#666" strokeWidth="1.3"/>
-            <path d="M10.5 10.5 L13 13" stroke="#666" strokeWidth="1.3" strokeLinecap="round"/>
+            <circle cx="7" cy="7" r="4.5" style={{ stroke: 'var(--g-666666)' }} strokeWidth="1.3"/>
+            <path d="M10.5 10.5 L13 13" style={{ stroke: 'var(--g-666666)' }} strokeWidth="1.3" strokeLinecap="round"/>
           </svg>
           <input value={search} onChange={(e) => setSearch(e.target.value)}
             placeholder={t('queryLog.searchPlaceholder')}
-            style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: '#d4d4d4', fontFamily: 'monospace', fontSize: 10 }}
+            style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--g-d4d4d4)', fontFamily: 'monospace', fontSize: 10 }}
           />
         </div>
 
@@ -860,8 +861,8 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
         {/* layout toggle */}
         <button onClick={() => setLayout((l) => l === 'vertical' ? 'horizontal' : 'vertical')}
           title={layout === 'vertical' ? 'Side-by-side' : 'List + Detail'}
-          className="w-[22px] h-[22px] flex items-center justify-center rounded transition-colors hover:bg-[#2d2d2d]"
-          style={{ border: '1px solid #333', color: '#858585' }}>
+          className="w-[22px] h-[22px] flex items-center justify-center rounded transition-colors hover:bg-[var(--g-2d2d2d)]"
+          style={{ border: '1px solid var(--g-333333)', color: 'var(--g-858585)' }}>
           {layout === 'vertical' ? (
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
               <rect x="2" y="2" width="12" height="5" rx="1" stroke="currentColor" strokeWidth="1.2"/>
@@ -877,8 +878,8 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
 
         {/* export */}
         <button onClick={handleExport} title={t('queryLog.export')}
-          className="w-[22px] h-[22px] flex items-center justify-center rounded transition-colors hover:bg-[#2d2d2d]"
-          style={{ border: '1px solid #333', color: '#858585' }}>
+          className="w-[22px] h-[22px] flex items-center justify-center rounded transition-colors hover:bg-[var(--g-2d2d2d)]"
+          style={{ border: '1px solid var(--g-333333)', color: 'var(--g-858585)' }}>
           <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
             <path d="M8 3V11M5 8L8 11L11 8M3 13H13" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
           </svg>
@@ -892,21 +893,21 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
         <div className="flex flex-col min-h-0 min-w-0"
           style={{
             flex: '1 1 0',
-            borderRight: layout === 'horizontal' ? '1px solid #333' : 'none',
-            borderBottom: layout === 'vertical' ? '1px solid #333' : 'none',
+            borderRight: layout === 'horizontal' ? '1px solid var(--g-333333)' : 'none',
+            borderBottom: layout === 'vertical' ? '1px solid var(--g-333333)' : 'none',
           }}>
 
           {/* list header */}
           <div className="grid shrink-0 px-2.5 py-[5px]"
-            style={{ gridTemplateColumns: '68px 1fr', borderBottom: '1px solid #3a3a3a', background: '#252526' }}>
-            <span className="text-[9px] uppercase tracking-wider" style={{ color: '#555' }}>{t('queryLog.timeHeader')}</span>
-            <span className="text-[9px] uppercase tracking-wider" style={{ color: '#666' }}>SQL</span>
+            style={{ gridTemplateColumns: '68px 1fr', borderBottom: '1px solid var(--g-3a3a3a)', background: 'var(--g-252526)' }}>
+            <span className="text-[9px] uppercase tracking-wider" style={{ color: 'var(--g-555555)' }}>{t('queryLog.timeHeader')}</span>
+            <span className="text-[9px] uppercase tracking-wider" style={{ color: 'var(--g-666666)' }}>SQL</span>
           </div>
 
           {/* rows */}
           <div ref={listRef} onScroll={handleListScroll} className="flex-1 overflow-auto" style={{ fontFamily: 'monospace' }}>
             {entries.length === 0 && (
-              <div className="flex items-center justify-center h-16 text-[11px]" style={{ color: '#555' }}>
+              <div className="flex items-center justify-center h-16 text-[11px]" style={{ color: 'var(--g-555555)' }}>
                 {counts.all === 0 ? t('queryLog.empty') : t('queryLog.emptyAfterFilter')}
               </div>
             )}
@@ -925,20 +926,20 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
                     <div onClick={() => toggleSession(sKey)}
                       className="flex items-center gap-2 cursor-pointer select-none text-[10px] sticky top-0 z-[1]"
                       style={{
-                        padding: '4px 10px', background: '#252526',
-                        borderTop: idx > 0 ? '1px solid #3a3a3a' : 'none', borderBottom: '1px solid #3a3a3a',
+                        padding: '4px 10px', background: 'var(--g-252526)',
+                        borderTop: idx > 0 ? '1px solid var(--g-3a3a3a)' : 'none', borderBottom: '1px solid var(--g-3a3a3a)',
                         fontFamily: 'var(--sans, sans-serif)',
                       }}>
-                      <span style={{ color: '#666', width: 8 }}>{isCollapsed ? '▸' : '▾'}</span>
-                      <span className="uppercase tracking-wider font-semibold" style={{ color: isCurrent ? '#4ec9b0' : '#858585' }}>
+                      <span style={{ color: 'var(--g-666666)', width: 8 }}>{isCollapsed ? '▸' : '▾'}</span>
+                      <span className="uppercase tracking-wider font-semibold" style={{ color: isCurrent ? 'var(--c-teal)' : 'var(--g-858585)' }}>
                         {isLegacy ? t('queryLog.sessionLegacy') : t('queryLog.sessionHeader')}
                       </span>
-                      <span className="font-mono" style={{ color: '#c0c0c0' }}>{fmtSessionStart(startedAt, i18n.language)}</span>
-                      <span style={{ color: '#555' }}>·</span>
-                      <span style={{ color: '#858585' }}>{t('queryLog.sessionEntries', { count: perSession.get(sKey) ?? 0 })}</span>
+                      <span className="font-mono" style={{ color: 'var(--g-c0c0c0)' }}>{fmtSessionStart(startedAt, i18n.language)}</span>
+                      <span style={{ color: 'var(--g-555555)' }}>·</span>
+                      <span style={{ color: 'var(--g-858585)' }}>{t('queryLog.sessionEntries', { count: perSession.get(sKey) ?? 0 })}</span>
                       {isCurrent && (
-                        <span className="flex items-center gap-1 px-1.5 rounded text-[9px]" style={{ background: '#4ec9b018', color: '#4ec9b0' }}>
-                          <span className="w-[5px] h-[5px] rounded-full" style={{ background: '#4ec9b0' }} />
+                        <span className="flex items-center gap-1 px-1.5 rounded text-[9px]" style={{ background: 'color-mix(in srgb, var(--c-teal) 9.4%, transparent)', color: 'var(--c-teal)' }}>
+                          <span className="w-[5px] h-[5px] rounded-full" style={{ background: 'var(--c-teal)' }} />
                           {t('queryLog.sessionCurrent')}
                         </span>
                       )}
@@ -950,14 +951,14 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
                       style={{
                         gridTemplateColumns: '68px 1fr',
                         padding: '5px 10px',
-                        borderBottom: '1px solid #2a2a2a',
+                        borderBottom: '1px solid var(--g-2a2a2a)',
                         borderLeft: sel ? '2px solid #0e7490' : '2px solid transparent',
                         background: sel ? '#0e395820' : 'transparent',
                       }}
-                      onMouseEnter={(ev) => { if (!sel) ev.currentTarget.style.background = '#2a2a2a' }}
+                      onMouseEnter={(ev) => { if (!sel) ev.currentTarget.style.background = 'var(--g-2a2a2a)' }}
                       onMouseLeave={(ev) => { if (!sel) ev.currentTarget.style.background = 'transparent' }}>
                       {/* time */}
-                      <div className="select-none leading-5 shrink-0" style={{ color: (e.status ?? 'ok') === 'error' ? '#f48771' : '#555' }}
+                      <div className="select-none leading-5 shrink-0" style={{ color: (e.status ?? 'ok') === 'error' ? 'var(--c-red)' : 'var(--g-555555)' }}
                         title={fmtDateTime(e.ranAt)}>
                         <span className="text-[10.5px] font-mono">{fmtTimeShort(e.ranAt)}</span>
                       </div>
@@ -965,17 +966,17 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
                       <div className="flex items-center gap-1.5 min-w-0">
                         {e.tx && (
                           <span className="shrink-0 px-[4px] py-[1px] rounded text-[8px] font-bold tracking-wider"
-                            style={{ background: '#ffffff0a', color: '#666' }}>TX</span>
+                            style={{ background: '#ffffff0a', color: 'var(--g-666666)' }}>TX</span>
                         )}
                         <span className="flex-1 truncate font-mono">
                           <SqlRowPreview sql={e.sql} kind={e.kind ?? 'OTHER'} />
                         </span>
                         {e.sourceLabel && (
-                          <span className="shrink-0 text-[10px]" style={{ color: '#555' }}>· {e.sourceLabel}</span>
+                          <span className="shrink-0 text-[10px]" style={{ color: 'var(--g-555555)' }}>· {e.sourceLabel}</span>
                         )}
                         {e.durationMs !== null && (
                           <span className="shrink-0 text-[10px] font-mono"
-                            style={{ color: (e.status ?? 'ok') === 'slow' ? '#e0af68' : '#555' }}>
+                            style={{ color: (e.status ?? 'ok') === 'slow' ? 'var(--c-amber)' : 'var(--g-555555)' }}>
                             {fmtDur(e.durationMs, t as (key: string, opts?: Record<string, unknown>) => string)}
                           </span>
                         )}
@@ -990,17 +991,17 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
 
           {/* list footer */}
           <div className="flex items-center gap-2 px-2.5 shrink-0 text-[10px]"
-            style={{ height: 24, borderTop: '1px solid #2a2a2a', background: '#252526', color: '#555', fontFamily: 'monospace' }}>
+            style={{ height: 24, borderTop: '1px solid var(--g-2a2a2a)', background: 'var(--g-252526)', color: 'var(--g-555555)', fontFamily: 'monospace' }}>
             <span>{t('queryLog.entriesCount', { count: entries.length })}</span>
             {total > entries.length && (
-              <span style={{ color: '#e0af68' }}>· {t('queryLog.showingLatest', { shown: entries.length.toLocaleString(), total: total.toLocaleString() })}</span>
+              <span style={{ color: 'var(--c-amber)' }}>· {t('queryLog.showingLatest', { shown: entries.length.toLocaleString(), total: total.toLocaleString() })}</span>
             )}
             <span>·</span>
             <span>{t('queryLog.sessionLabel')} {sessionDuration(sessions.get(currentSessionId), t as (key: string, opts?: Record<string, unknown>) => string)}</span>
             <div className="flex-1" />
             {isLive && (
-              <span className="flex items-center gap-1.5" style={{ color: '#4ec9b0' }}>
-                <span className="w-[5px] h-[5px] rounded-full" style={{ background: '#4ec9b0' }} />
+              <span className="flex items-center gap-1.5" style={{ color: 'var(--c-teal)' }}>
+                <span className="w-[5px] h-[5px] rounded-full" style={{ background: 'var(--c-teal)' }} />
                 live
               </span>
             )}
@@ -1020,7 +1021,7 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
               onDelete={() => setDeleting(selected)}
             />
           ) : (
-            <div className="flex items-center justify-center flex-1 text-[11px]" style={{ color: '#555', background: '#252526' }}>
+            <div className="flex items-center justify-center flex-1 text-[11px]" style={{ color: 'var(--g-555555)', background: 'var(--g-252526)' }}>
               {t('queryLog.selectToView')}
             </div>
           )}
@@ -1034,8 +1035,8 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
           body={
             <div className="flex flex-col gap-2">
               <span>{t('queryLog.deleteBody')}</span>
-              <div className="px-2.5 py-2 rounded font-mono text-[11px] truncate" style={{ background: '#1e1e1e', border: '1px solid #333' }}>
-                <span style={{ color: '#666' }}>{fmtDateTime(deleting.ranAt)} · </span>
+              <div className="px-2.5 py-2 rounded font-mono text-[11px] truncate" style={{ background: 'var(--g-1e1e1e)', border: '1px solid var(--g-333333)' }}>
+                <span style={{ color: 'var(--g-666666)' }}>{fmtDateTime(deleting.ranAt)} · </span>
                 <SqlRowPreview sql={deleting.sql} kind={deleting.kind ?? 'OTHER'} />
               </div>
             </div>

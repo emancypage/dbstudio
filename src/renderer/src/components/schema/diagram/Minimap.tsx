@@ -45,8 +45,8 @@ export default function Minimap({ tables, vpW, vpH, zoom, pan, highlightTables }
     <div style={{
       position: 'absolute', right: 12, bottom: 12,
       width: W, height: H,
-      background: 'rgba(18,18,18,0.92)',
-      border: '1px solid #3e3e42',
+      background: 'color-mix(in srgb, var(--g-1a1a1a) 92%, transparent)',
+      border: '1px solid var(--g-3e3e42)',
       borderRadius: 4, overflow: 'hidden',
       boxShadow: '0 6px 18px rgba(0,0,0,0.5)',
     }}>
@@ -58,9 +58,9 @@ export default function Minimap({ tables, vpW, vpH, zoom, pan, highlightTables }
             return (
               <rect key={t.name}
                 x={t.x} y={t.y} width={t.w} height={h}
-                fill={lit ? '#dcb67a' : '#37373d'}
+                fill={lit ? 'var(--c-sand)' : 'var(--g-37373d)'}
                 opacity={lit ? 0.8 : 0.55}
-                stroke="#2d2d30" strokeWidth={1 / scale}
+                style={{ stroke: 'var(--g-2d2d30)' }} strokeWidth={1 / scale}
                 rx={2 / scale}
               />
             )
@@ -74,7 +74,7 @@ export default function Minimap({ tables, vpW, vpH, zoom, pan, highlightTables }
       </svg>
       <span style={{
         position: 'absolute', top: 4, left: 6,
-        color: '#555', fontSize: 9, fontFamily: 'monospace',
+        color: 'var(--g-555555)', fontSize: 9, fontFamily: 'monospace',
         textTransform: 'uppercase', letterSpacing: 0.5,
         pointerEvents: 'none',
       }}>

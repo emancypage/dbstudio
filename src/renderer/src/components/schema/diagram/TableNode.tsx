@@ -9,11 +9,11 @@ const HEAD_H = 30
 // ─── Column kind chip ─────────────────────────────────────────────────────────
 
 const CHIP: Record<string, { bg: string; fg: string; label: string }> = {
-  pk:  { bg: 'rgba(220,182,122,0.18)', fg: '#dcb67a', label: 'PK' },
-  fk:  { bg: 'rgba(197,134,192,0.18)', fg: '#c586c0', label: 'FK' },
-  uq:  { bg: 'rgba(86,156,214,0.18)',  fg: '#569cd6', label: 'UQ' },
-  idx: { bg: 'rgba(78,201,176,0.18)',  fg: '#4ec9b0', label: 'IX' },
-  dot: { bg: 'transparent',            fg: '#555',    label: '·'  },
+  pk:  { bg: 'rgba(220,182,122,0.18)', fg: 'var(--c-sand)', label: 'PK' },
+  fk:  { bg: 'rgba(197,134,192,0.18)', fg: 'var(--c-purple)', label: 'FK' },
+  uq:  { bg: 'rgba(86,156,214,0.18)',  fg: 'var(--c-blue)', label: 'UQ' },
+  idx: { bg: 'rgba(78,201,176,0.18)',  fg: 'var(--c-teal)', label: 'IX' },
+  dot: { bg: 'transparent',            fg: 'var(--g-555555)',    label: '·'  },
 }
 
 function ColChip({ col }: { col: ERDColumn }) {
@@ -25,7 +25,7 @@ function ColChip({ col }: { col: ERDColumn }) {
       width: 22, height: 14, borderRadius: 3, flexShrink: 0,
       background: bg, color: fg,
       fontFamily: 'monospace', fontSize: 9, fontWeight: 700, letterSpacing: 0.3,
-      border: k === 'dot' ? '1px solid #3e3e42' : 'none',
+      border: k === 'dot' ? '1px solid var(--g-3e3e42)' : 'none',
     }}>
       {label}
     </span>
@@ -67,8 +67,8 @@ export default function TableNode({
       style={{
         position: 'absolute',
         left: table.x, top: table.y, width: table.w,
-        background: '#252526',
-        border: `1px solid ${selected ? '#007acc' : '#2d2d30'}`,
+        background: 'var(--g-252526)',
+        border: `1px solid ${selected ? '#007acc' : 'var(--g-2d2d30)'}`,
         borderRadius: 6,
         boxShadow: selected
           ? '0 0 0 1px #007acc, 0 8px 24px rgba(0,0,0,0.4)'
@@ -88,17 +88,17 @@ export default function TableNode({
           height: HEAD_H,
           display: 'flex', alignItems: 'center', gap: 8,
           padding: '0 10px',
-          background: selected ? '#2c2f36' : '#2a2a2c',
-          borderBottom: '1px solid #2d2d30',
+          background: selected ? 'var(--g-2c2f36)' : 'var(--g-2a2a2c)',
+          borderBottom: '1px solid var(--g-2d2d30)',
           cursor: 'grab',
         }}
       >
         <svg width="13" height="13" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0 }}>
-          <rect x="2" y="3" width="12" height="10" rx="1" stroke={selected ? '#007acc' : '#858585'} strokeWidth="1.1"/>
-          <path d="M2 6.5 H14 M2 9.5 H14 M6 6.5 V13 M10 6.5 V13" stroke={selected ? '#007acc' : '#858585'} strokeWidth="1.1"/>
+          <rect x="2" y="3" width="12" height="10" rx="1" stroke={selected ? '#007acc' : 'var(--g-858585)'} strokeWidth="1.1"/>
+          <path d="M2 6.5 H14 M2 9.5 H14 M6 6.5 V13 M10 6.5 V13" stroke={selected ? '#007acc' : 'var(--g-858585)'} strokeWidth="1.1"/>
         </svg>
         <span style={{
-          color: '#ffffff', fontSize: 12, fontWeight: 600,
+          color: 'var(--c-strong)', fontSize: 12, fontWeight: 600,
           fontFamily: 'monospace', letterSpacing: 0.2,
           flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
         }}>
@@ -109,7 +109,7 @@ export default function TableNode({
           title={table.expanded ? t('erd.collapse') : t('erd.expand')}
           style={{
             width: 16, height: 16, border: 'none', background: 'transparent',
-            color: '#555', cursor: 'pointer', padding: 0, flexShrink: 0,
+            color: 'var(--g-555555)', cursor: 'pointer', padding: 0, flexShrink: 0,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}
         >
@@ -130,7 +130,7 @@ export default function TableNode({
         const bg = isPinned
           ? 'rgba(220,182,122,0.18)'
           : isHov
-          ? '#2a2d2e'
+          ? 'var(--g-2a2d2e)'
           : lit
           ? 'rgba(220,182,122,0.08)'
           : 'transparent'
@@ -147,7 +147,7 @@ export default function TableNode({
               display: 'flex', alignItems: 'center', gap: 8,
               padding: '0 10px',
               background: bg,
-              borderTop: k === 0 ? 'none' : '1px solid #2d2d30',
+              borderTop: k === 0 ? 'none' : '1px solid var(--g-2d2d30)',
               fontSize: 11,
               cursor: 'pointer',
             }}
@@ -155,7 +155,7 @@ export default function TableNode({
             <ColChip col={c} />
             <span style={{
               fontFamily: 'monospace',
-              color: c.pk ? '#dcb67a' : c.fk ? '#c586c0' : '#cccccc',
+              color: c.pk ? 'var(--c-sand)' : c.fk ? 'var(--c-purple)' : 'var(--g-cccccc)',
               fontWeight: c.pk ? 600 : 400,
               flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
             }}>
@@ -163,14 +163,14 @@ export default function TableNode({
             </span>
             <span style={{
               fontFamily: 'monospace', fontSize: 10,
-              color: '#6a6a6a', whiteSpace: 'nowrap',
+              color: 'var(--g-6a6a6a)', whiteSpace: 'nowrap',
               fontStyle: c.nn ? 'normal' : 'italic',
             }}>
               {c.type}{!c.nn && !c.pk ? '?' : ''}
             </span>
             {isPinned && (
               <svg width="8" height="8" viewBox="0 0 8 8" fill="none" style={{ flexShrink: 0, opacity: 0.7 }}>
-                <circle cx="4" cy="4" r="3" fill="#dcb67a"/>
+                <circle cx="4" cy="4" r="3" style={{ fill: 'var(--c-sand)' }}/>
               </svg>
             )}
           </div>
@@ -183,9 +183,9 @@ export default function TableNode({
           onClick={(e) => { e.stopPropagation(); onToggleExpand() }}
           style={{
             padding: '4px 10px',
-            borderTop: '1px solid #2d2d30',
-            color: '#555', fontSize: 10, fontFamily: 'monospace',
-            background: '#202021', cursor: 'pointer',
+            borderTop: '1px solid var(--g-2d2d30)',
+            color: 'var(--g-555555)', fontSize: 10, fontFamily: 'monospace',
+            background: 'var(--g-202021)', cursor: 'pointer',
           }}
         >
           {t('erd.moreColumns', { count: hiddenCount })}

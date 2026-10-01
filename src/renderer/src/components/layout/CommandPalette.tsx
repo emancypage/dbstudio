@@ -72,7 +72,7 @@ export default function CommandPalette({ onClose, onOpenScript, onNewTab }: Prop
         id: '__theme',
         label: theme === 'dark' ? t('commandPalette.switchToLight') : t('commandPalette.switchToDark'),
         icon: theme === 'dark'
-          ? <Sun size={14} className="text-[#ffd700]" />
+          ? <Sun size={14} className="text-[var(--c-gold)]" />
           : <Moon size={14} className="text-vs-textDim" />,
         action: () => { setTheme(theme === 'dark' ? 'light' : 'dark'); onClose() }
       })
@@ -89,7 +89,7 @@ export default function CommandPalette({ onClose, onOpenScript, onNewTab }: Prop
         id: `script:${s.id}`,
         label: s.name,
         description: scopeLabel(s.scope, t),
-        icon: <FileCode2 size={14} className="text-[#4ec9b0]" />,
+        icon: <FileCode2 size={14} className="text-[var(--c-teal)]" />,
         action: () => { onOpenScript(s); onClose() }
       })
     }
@@ -106,7 +106,7 @@ export default function CommandPalette({ onClose, onOpenScript, onNewTab }: Prop
         label: isActive ? t('commandPalette.disconnectFrom', { name: c.name }) : t('commandPalette.connectTo', { name: c.name }),
         description: `${c.user}@${c.host}:${c.port}`,
         icon: isActive
-          ? <PlugZap size={14} className="text-[#4ec9b0]" />
+          ? <PlugZap size={14} className="text-[var(--c-teal)]" />
           : <Plug size={14} className="text-vs-textDim" />,
         action: async () => {
           if (isActive) await disconnect(c.id)

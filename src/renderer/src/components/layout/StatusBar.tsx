@@ -27,7 +27,7 @@ export default function StatusBar({ lastQueryMs }: Props) {
   const active = connections.find((c) => c.id === activeConnectionId)
   const isLost = activeConnectionId ? lostConnectionIds.includes(activeConnectionId) : false
   const firstTag = active?.tags?.[0] ? getTag(active.tags[0]) : undefined
-  const bgColor = isLost ? '#5a1a1a' : (firstTag ? firstTag.color : 'var(--vs-status-bar)')
+  const bgColor = isLost ? 'var(--c-danger-bg2)' : (firstTag ? firstTag.color : 'var(--vs-status-bar)')
 
   const subtitle = active
     ? active.type === 'sqlite'
@@ -43,13 +43,13 @@ export default function StatusBar({ lastQueryMs }: Props) {
       <div className="flex items-center gap-3">
         {active && isLost ? (
           <>
-            <WifiOff size={12} className="text-[#f48771]" />
-            <span className="text-[#f48771] font-medium">{t('statusBar.connectionLost')}</span>
+            <WifiOff size={12} className="text-[var(--c-red)]" />
+            <span className="text-[var(--c-red)] font-medium">{t('statusBar.connectionLost')}</span>
             <span className="opacity-60">— {active.name}</span>
             <button
               onClick={() => reconnect(active.id)}
               className="ml-1 px-2 py-0.5 rounded text-[10px] font-semibold"
-              style={{ background: 'rgba(244,135,113,0.2)', color: '#f48771', border: '1px solid rgba(244,135,113,0.35)' }}
+              style={{ background: 'rgba(244,135,113,0.2)', color: 'var(--c-red)', border: '1px solid rgba(244,135,113,0.35)' }}
             >
               {t('statusBar.reconnect')}
             </button>
@@ -94,14 +94,14 @@ export default function StatusBar({ lastQueryMs }: Props) {
           <button
             onClick={() => window.api.updater?.download()}
             className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold animate-pulse"
-            style={{ background: 'rgba(78,201,176,0.2)', color: '#4ec9b0', border: '1px solid rgba(78,201,176,0.4)' }}
+            style={{ background: 'rgba(78,201,176,0.2)', color: 'var(--c-teal)', border: '1px solid rgba(78,201,176,0.4)' }}
             title={`v${updateEvent.version}`}
           >
             {t('statusBar.updateDownload', { version: updateEvent.version })}
           </button>
         )}
         {updateEvent?.type === 'downloading' && (
-          <span className="text-[10px] opacity-70" style={{ color: '#4ec9b0' }}>
+          <span className="text-[10px] opacity-70" style={{ color: 'var(--c-teal)' }}>
             {t('statusBar.updateDownloading', { percent: updateEvent.percent })}
           </span>
         )}
@@ -109,7 +109,7 @@ export default function StatusBar({ lastQueryMs }: Props) {
           <button
             onClick={() => window.api.updater?.install()}
             className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold"
-            style={{ background: 'rgba(78,201,176,0.3)', color: '#4ec9b0', border: '1px solid rgba(78,201,176,0.6)' }}
+            style={{ background: 'rgba(78,201,176,0.3)', color: 'var(--c-teal)', border: '1px solid rgba(78,201,176,0.6)' }}
             title={`v${updateEvent.version}`}
           >
             {t('statusBar.updateInstall', { version: updateEvent.version })}

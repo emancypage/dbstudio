@@ -3,6 +3,7 @@ import { X, Copy, Check, ArrowRight, ExternalLink, Link2, KeyRound, ChevronRight
 import { useTranslation } from 'react-i18next'
 import type { QueryResult, DbType } from '@shared/types'
 import { quoteIdent, sqlLiteral, formatDateTime } from '../../lib/sqlDialect'
+import { withAlpha } from '../../lib/theme'
 
 const ROW_H = 25
 const OVERSCAN = 20
@@ -45,7 +46,7 @@ export type ReferenceResolver = (column: string, row: Record<string, unknown>) =
 type ValType = 'null' | 'boolean' | 'number' | 'date' | 'string' | 'json'
 
 const TYPE_COLORS: Record<ValType, string> = {
-  null: '#858585', boolean: '#569cd6', number: '#b5cea8', date: '#c586c0', string: '#ce9178', json: '#4ec9b0'
+  null: 'var(--g-858585)', boolean: 'var(--c-blue)', number: 'var(--c-green)', date: 'var(--c-purple)', string: 'var(--c-orange)', json: 'var(--c-teal)'
 }
 
 const formatDate = formatDateTime
@@ -98,12 +99,12 @@ function JsonRaw({ value }: { value: unknown }) {
     (m) => {
       if (m[0] === '"') {
         return m.endsWith(':')
-          ? `<span style="color:#9cdcfe">${m}</span>`
-          : `<span style="color:#ce9178">${m}</span>`
+          ? `<span style="color:var(--c-sky)">${m}</span>`
+          : `<span style="color:var(--c-orange)">${m}</span>`
       }
-      if (m === 'true' || m === 'false') return `<span style="color:#569cd6">${m}</span>`
-      if (m === 'null')                  return `<span style="color:#858585">${m}</span>`
-      return `<span style="color:#b5cea8">${m}</span>`
+      if (m === 'true' || m === 'false') return `<span style="color:var(--c-blue)">${m}</span>`
+      if (m === 'null')                  return `<span style="color:var(--g-858585)">${m}</span>`
+      return `<span style="color:var(--c-green)">${m}</span>`
     }
   )
   return (
@@ -119,10 +120,10 @@ function JsonRaw({ value }: { value: unknown }) {
 function JsonNode({ value, depth = 0 }: { value: unknown; depth?: number }) {
   const [open, setOpen] = useState(depth < 2)
 
-  if (value === null)             return <span style={{ color: '#858585' }}>null</span>
-  if (typeof value === 'boolean') return <span style={{ color: '#569cd6' }}>{String(value)}</span>
-  if (typeof value === 'number')  return <span style={{ color: '#b5cea8' }}>{String(value)}</span>
-  if (typeof value === 'string')  return <span style={{ color: '#ce9178' }}>"{value}"</span>
+  if (value === null)             return <span style={{ color: 'var(--g-858585)' }}>null</span>
+  if (typeof value === 'boolean') return <span style={{ color: 'var(--c-blue)' }}>{String(value)}</span>
+  if (typeof value === 'number')  return <span style={{ color: 'var(--c-green)' }}>{String(value)}</span>
+  if (typeof value === 'string')  return <span style={{ color: 'var(--c-orange)' }}>"{value}"</span>
 
   const isArr = Array.isArray(value)
   const entries: [string, unknown][] = isArr
@@ -147,7 +148,7 @@ function JsonNode({ value, depth = 0 }: { value: unknown; depth?: number }) {
             <div key={k} className="flex gap-1 items-start flex-wrap">
               {isArr
                 ? <span className="text-vs-textDim">{k}:{' '}</span>
-                : <span><span style={{ color: '#9cdcfe' }}>"{k}"</span><span className="text-vs-textDim">: </span></span>
+                : <span><span style={{ color: 'var(--c-sky)' }}>"{k}"</span><span className="text-vs-textDim">: </span></span>
               }
               <JsonNode value={v} depth={depth + 1} />
               {i < entries.length - 1 && <span className="text-vs-textDim">,</span>}
@@ -178,7 +179,7 @@ function displayValue(v: unknown): string | null {
   return String(v)
 }
 
-const FK_COLOR = '#c586c0'
+const FK_COLOR = 'var(--c-purple)'
 
 // Columns that usually hold a human-readable name for the row
 const TITLE_COLUMNS = ['name', 'title', 'label', 'display_name', 'full_name', 'username', 'email', 'code', 'slug']
@@ -215,11 +216,11 @@ function RefField({ column, value, isKey }: { column: string; value: unknown; is
       className={`group min-w-0 rounded px-1.5 py-0.5 cursor-pointer hover:bg-vs-hover transition-colors ${span}`}
     >
       <div className="flex items-center gap-1 text-[10px] leading-tight font-mono text-vs-textDim">
-        {isKey && <KeyRound size={9} className="text-[#ffd700] shrink-0" />}
+        {isKey && <KeyRound size={9} className="text-[var(--c-gold)] shrink-0" />}
         <span className="truncate">{column}</span>
         <span className="ml-auto shrink-0">
           {copied
-            ? <Check size={10} className="text-[#4ec9b0]" />
+            ? <Check size={10} className="text-[var(--c-teal)]" />
             : <Copy size={10} className="opacity-0 group-hover:opacity-60 transition-opacity" />}
         </span>
       </div>
@@ -261,7 +262,7 @@ function ReferencedRow({ target, onOpenSql, onClose }: {
       style={{ borderLeft: `3px solid ${FK_COLOR}` }}
     >
       {/* Header */}
-      <div className="flex items-center gap-2 px-2.5 py-1 border-b border-vs-border" style={{ background: FK_COLOR + '0d' }}>
+      <div className="flex items-center gap-2 px-2.5 py-1 border-b border-vs-border" style={{ background: withAlpha(FK_COLOR, 5) }}>
         <Link2 size={13} style={{ color: FK_COLOR }} className="shrink-0" />
         <span className="text-[10px] uppercase tracking-wider font-semibold text-vs-textDim shrink-0">
           {t('results.referencedRow')}
@@ -270,7 +271,7 @@ function ReferencedRow({ target, onOpenSql, onClose }: {
         <span className="font-mono text-xs font-semibold truncate" style={{ color: FK_COLOR }}>{target.table}</span>
         <span
           className="font-mono text-[10px] px-1.5 py-0.5 rounded truncate"
-          style={{ background: FK_COLOR + '22', color: '#d7a8d4' }}
+          style={{ background: withAlpha(FK_COLOR, 13), color: 'var(--c-pink)' }}
         >
           {target.label}
         </span>
@@ -295,7 +296,7 @@ function ReferencedRow({ target, onOpenSql, onClose }: {
         </div>
       )}
       {state.error && (
-        <div className="px-2.5 py-2 text-xs font-mono text-[#f48771] whitespace-pre-wrap">{state.error}</div>
+        <div className="px-2.5 py-2 text-xs font-mono text-[var(--c-red)] whitespace-pre-wrap">{state.error}</div>
       )}
       {!state.loading && !state.error && !state.row && (
         <div className="px-2.5 py-2 text-xs text-vs-textDim italic">{t('results.referenceNotFound', { table: target.table })}</div>
@@ -350,10 +351,10 @@ function CellModal({ cell, onClose, onOpenSql }: { cell: CellInfo; onClose: () =
       <div className="flex flex-col bg-vs-sidebar border border-vs-border rounded shadow-2xl w-[680px] max-w-[90vw] max-h-[80vh]">
         {/* Header */}
         <div className="flex items-center gap-3 px-4 py-2.5 border-b border-vs-border shrink-0">
-          <span className="font-mono text-sm text-[#9cdcfe] truncate flex-1">{cell.column}</span>
+          <span className="font-mono text-sm text-[var(--c-sky)] truncate flex-1">{cell.column}</span>
           <span
             className="text-[10px] px-1.5 py-0.5 rounded border"
-            style={{ color: typeColor[type], borderColor: typeColor[type] + '50' }}
+            style={{ color: typeColor[type], borderColor: withAlpha(typeColor[type], 31) }}
           >
             {type}
           </span>
@@ -362,7 +363,7 @@ function CellModal({ cell, onClose, onOpenSql }: { cell: CellInfo; onClose: () =
             title={t('results.copyValue')}
             className="flex items-center gap-1 text-vs-textDim hover:text-vs-text transition-colors"
           >
-            {copied ? <Check size={13} className="text-[#4ec9b0]" /> : <Copy size={13} />}
+            {copied ? <Check size={13} className="text-[var(--c-teal)]" /> : <Copy size={13} />}
           </button>
           {isJson && (
             <div className="flex rounded border border-vs-border overflow-hidden text-xs">
@@ -391,19 +392,19 @@ function CellModal({ cell, onClose, onOpenSql }: { cell: CellInfo; onClose: () =
             <span className="text-vs-textDim italic text-sm">NULL</span>
           )}
           {type === 'boolean' && (
-            <span className="font-mono text-sm" style={{ color: '#569cd6' }}>{String(cell.value)}</span>
+            <span className="font-mono text-sm" style={{ color: 'var(--c-blue)' }}>{String(cell.value)}</span>
           )}
           {type === 'number' && (
-            <span className="font-mono text-sm" style={{ color: '#b5cea8' }}>{String(cell.value)}</span>
+            <span className="font-mono text-sm" style={{ color: 'var(--c-green)' }}>{String(cell.value)}</span>
           )}
           {type === 'date' && (
             <div className="flex flex-col gap-1">
-              <span className="font-mono text-sm" style={{ color: '#c586c0' }}>{formatDate(cell.value as Date)}</span>
+              <span className="font-mono text-sm" style={{ color: 'var(--c-purple)' }}>{formatDate(cell.value as Date)}</span>
               <span className="text-xs text-vs-textDim">{(cell.value as Date).toISOString()}</span>
             </div>
           )}
           {type === 'string' && (
-            <pre className="font-mono text-xs whitespace-pre-wrap break-all" style={{ color: '#ce9178' }}>
+            <pre className="font-mono text-xs whitespace-pre-wrap break-all" style={{ color: 'var(--c-orange)' }}>
               {String(cell.value)}
             </pre>
           )}
@@ -467,8 +468,8 @@ function JsonEditModal({
     >
       <div className="flex flex-col bg-vs-sidebar border border-vs-border rounded shadow-2xl w-[680px] max-w-[90vw]" style={{ maxHeight: '80vh' }}>
         <div className="flex items-center gap-3 px-4 py-2.5 border-b border-vs-border shrink-0">
-          <span className="font-mono text-sm text-[#9cdcfe] truncate flex-1">{column}</span>
-          <span className="text-[10px] px-1.5 py-0.5 rounded border text-[#4ec9b0] border-[#4ec9b0]/50">json</span>
+          <span className="font-mono text-sm text-[var(--c-sky)] truncate flex-1">{column}</span>
+          <span className="text-[10px] px-1.5 py-0.5 rounded border text-[var(--c-teal)] border-[color-mix(in_srgb,var(--c-teal)_50%,transparent)]">json</span>
           <button onClick={onClose} className="text-vs-textDim hover:text-vs-text transition-colors ml-1">
             <X size={15} />
           </button>
@@ -479,10 +480,10 @@ function JsonEditModal({
             value={text}
             onChange={(e) => { setText(e.target.value); setJsonError(null) }}
             className="w-full font-mono text-xs border border-vs-border rounded p-2 outline-none focus:border-vs-statusBar resize-none"
-            style={{ height: '300px', backgroundColor: '#1e1e1e', color: '#d4d4d4', colorScheme: 'dark' }}
+            style={{ height: '300px', backgroundColor: 'var(--g-1e1e1e)', color: 'var(--g-d4d4d4)', colorScheme: 'dark' }}
             spellCheck={false}
           />
-          {jsonError && <p className="text-xs text-[#f48771] mt-1">{jsonError}</p>}
+          {jsonError && <p className="text-xs text-[var(--c-red)] mt-1">{jsonError}</p>}
         </div>
         <div className="flex gap-2 justify-end px-4 py-3 border-t border-vs-border shrink-0">
           <button
@@ -547,7 +548,7 @@ function InlineEditCell({
       <>
         <span
           onDoubleClick={() => setJsonModal(true)}
-          className={`block w-full truncate cursor-pointer ${isDirty ? 'text-[#e6db74]' : ''}`}
+          className={`block w-full truncate cursor-pointer ${isDirty ? 'text-[var(--c-lime)]' : ''}`}
           title={isDirty ? t('results.changedDblClick') : t('results.dblClickEditJson')}
         >
           {displayStr == null
@@ -607,20 +608,20 @@ function InlineEditCell({
       return (
         <div className="flex items-center gap-1 w-full min-w-0 group">
           <span
-            className="w-[5px] h-[5px] rounded-full bg-[#c586c0] shrink-0"
+            className="w-[5px] h-[5px] rounded-full bg-[var(--c-purple)] shrink-0"
             style={{ boxShadow: '0 0 0 2px rgba(197,134,192,0.25)' }}
             title={t('results.oldValue', { value: displayStr ?? 'NULL' })}
           />
           <span
             onDoubleClick={() => setEditing(true)}
-            className="flex-1 truncate cursor-text text-[#c586c0] font-medium"
+            className="flex-1 truncate cursor-text text-[var(--c-purple)] font-medium"
             title={t('results.changedValue', { value: displayStr ?? 'NULL' })}
           >
             {displayStr == null ? <span className="italic opacity-60">NULL</span> : displayStr}
           </span>
           <button
             onClick={(e) => { e.stopPropagation(); onRevert?.() }}
-            className="shrink-0 opacity-0 group-hover:opacity-100 text-vs-textDim hover:text-[#f48771] text-[12px] leading-none px-0.5 transition-opacity"
+            className="shrink-0 opacity-0 group-hover:opacity-100 text-vs-textDim hover:text-[var(--c-red)] text-[12px] leading-none px-0.5 transition-opacity"
             title={t('results.revertCell')}
           >
             ↩
@@ -880,7 +881,7 @@ export default function ResultsGrid({ result, error, loading, editMode, pkCols =
   if (error) {
     return (
       <div className="p-4 overflow-auto h-full selectable">
-        <div className="bg-[#3b1919] border border-[#6e2828] rounded p-3 text-sm text-[#f48771] font-mono whitespace-pre-wrap">
+        <div className="bg-[var(--c-error-bg)] border border-[var(--c-error-line)] rounded p-3 text-sm text-[var(--c-red)] font-mono whitespace-pre-wrap">
           {error}
         </div>
       </div>
@@ -902,19 +903,19 @@ export default function ResultsGrid({ result, error, loading, editMode, pkCols =
       {/* Status bar */}
       <div className="flex items-center gap-4 px-3 py-1 border-b border-vs-border text-xs text-vs-textDim shrink-0">
         {isDml ? (
-          <span className="text-[#4ec9b0]">
-            {t('results.affectedRows')}: <strong className="text-[#9cdcfe]">{result.affectedRows ?? 0}</strong>
+          <span className="text-[var(--c-teal)]">
+            {t('results.affectedRows')}: <strong className="text-[var(--c-sky)]">{result.affectedRows ?? 0}</strong>
           </span>
         ) : (
           <span>
-            {t('results.rows')}: <strong className="text-[#9cdcfe]">{result.rows.length}</strong>
+            {t('results.rows')}: <strong className="text-[var(--c-sky)]">{result.rows.length}</strong>
             {result.truncated && !onPageChange && (
-              <span className="ml-1 text-[#ce9178]">{t('results.truncated', { shown: result.rows.length.toLocaleString(), total: result.rowCount.toLocaleString() })}</span>
+              <span className="ml-1 text-[var(--c-orange)]">{t('results.truncated', { shown: result.rows.length.toLocaleString(), total: result.rowCount.toLocaleString() })}</span>
             )}
           </span>
         )}
         <span>
-          {t('results.time')}: <strong className="text-[#9cdcfe]">{result.durationMs} {t('results.ms')}</strong>
+          {t('results.time')}: <strong className="text-[var(--c-sky)]">{result.durationMs} {t('results.ms')}</strong>
         </span>
         {!isDml && onPageChange && (totalRows !== undefined || page > 0) && (() => {
           const totalPages = totalRows !== undefined ? Math.ceil(totalRows / pageSize) : null
@@ -924,7 +925,7 @@ export default function ResultsGrid({ result, error, loading, editMode, pkCols =
             <div className="flex items-center gap-1 ml-auto">
               {totalRows !== undefined && (
                 <span className="mr-1 text-vs-textDim">
-                  {t('results.total')}: <strong className="text-[#9cdcfe]">{totalRows.toLocaleString()}</strong>
+                  {t('results.total')}: <strong className="text-[var(--c-sky)]">{totalRows.toLocaleString()}</strong>
                 </span>
               )}
               <button
@@ -952,7 +953,7 @@ export default function ResultsGrid({ result, error, loading, editMode, pkCols =
       </div>
 
       {isDml && (
-        <div className="flex items-center justify-center flex-1 text-[#4ec9b0] text-sm">
+        <div className="flex items-center justify-center flex-1 text-[var(--c-teal)] text-sm">
           {t('results.querySuccess')}
         </div>
       )}
@@ -976,7 +977,7 @@ export default function ResultsGrid({ result, error, loading, editMode, pkCols =
                   {result.columns.map((col) => (
                     <th
                       key={col}
-                      className="px-2 py-1.5 text-left text-[#9cdcfe] border-b border-r border-vs-border font-medium whitespace-nowrap"
+                      className="px-2 py-1.5 text-left text-[var(--c-sky)] border-b border-r border-vs-border font-medium whitespace-nowrap"
                     >
                       {col}
                     </th>
@@ -995,15 +996,15 @@ export default function ResultsGrid({ result, error, loading, editMode, pkCols =
                       onClick={(e) => handleRowClick(i, e)}
                       className={`border-b border-vs-border ${
                         selectedRows.has(i) ? 'bg-[#007acc22] hover:bg-[#007acc33]'
-                        : rowDirty ? 'bg-[#c586c008]'
+                        : rowDirty ? 'bg-[color-mix(in_srgb,var(--c-purple)_3.1%,transparent)]'
                         : 'hover:bg-vs-hover'
                       }${selectable ? ' cursor-pointer select-none' : ''}`}
                     >
                       <td
                         onContextMenu={(e) => handleCellContextMenu(i, null, null, e)}
-                        className={`px-2 py-1 text-right text-vs-textDim border-r border-vs-border select-none relative ${rowDirty ? 'bg-[#c586c018]' : ''}`}
+                        className={`px-2 py-1 text-right text-vs-textDim border-r border-vs-border select-none relative ${rowDirty ? 'bg-[color-mix(in_srgb,var(--c-purple)_9.4%,transparent)]' : ''}`}
                       >
-                        {rowDirty && <span className="absolute top-0 bottom-0 left-0 w-[2px] bg-[#c586c0]" />}
+                        {rowDirty && <span className="absolute top-0 bottom-0 left-0 w-[2px] bg-[var(--c-purple)]" />}
                         {page * pageSize + i + 1}
                       </td>
                       {result.columns.map((col) => {
@@ -1020,7 +1021,7 @@ export default function ResultsGrid({ result, error, loading, editMode, pkCols =
                             <td
                               key={col}
                               onContextMenu={(e) => handleCellContextMenu(i, col, val, e)}
-                              className={`px-2 py-1 border-r border-vs-border max-w-xs ${pendingVal !== undefined ? 'overflow-visible' : 'overflow-hidden'} ${isPk ? 'cursor-default' : 'cursor-text'} ${pendingVal !== undefined ? 'bg-[#c586c010]' : ''}`}
+                              className={`px-2 py-1 border-r border-vs-border max-w-xs ${pendingVal !== undefined ? 'overflow-visible' : 'overflow-hidden'} ${isPk ? 'cursor-default' : 'cursor-text'} ${pendingVal !== undefined ? 'bg-[color-mix(in_srgb,var(--c-purple)_6.3%,transparent)]' : ''}`}
                             >
                               <InlineEditCell
                                 column={col}
@@ -1171,7 +1172,7 @@ export default function ResultsGrid({ result, error, loading, editMode, pkCols =
               {pkCols.length > 0 && (
                 <button
                   onClick={() => { onOpenSql(generateDeleteSql()); setContextMenu(null) }}
-                  className="w-full text-left px-3 py-1.5 hover:bg-vs-hover flex items-center gap-2.5 text-[#f48771]"
+                  className="w-full text-left px-3 py-1.5 hover:bg-vs-hover flex items-center gap-2.5 text-[var(--c-red)]"
                 >
                   <span className="font-mono text-[10px] w-8">✕</span>
                   {t('tableViewer.openAsDelete')}

@@ -295,7 +295,7 @@ export default function SchemaDiagramPanel({ connectionId, database, onOpenInEdi
 
   if (loading) {
     return (
-      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1e1e1e', color: '#555', fontSize: 12 }}>
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--g-1e1e1e)', color: 'var(--g-555555)', fontSize: 12 }}>
         {t('erd.loading')}
       </div>
     )
@@ -303,27 +303,27 @@ export default function SchemaDiagramPanel({ connectionId, database, onOpenInEdi
 
   if (error) {
     return (
-      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1e1e1e', color: '#f48771', fontSize: 12 }}>
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--g-1e1e1e)', color: 'var(--c-red)', fontSize: 12 }}>
         {t('common.error')}: {error}
       </div>
     )
   }
 
   return (
-    <div ref={panelRef} style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#1e1e1e' }}>
+    <div ref={panelRef} style={{ display: 'flex', flexDirection: 'column', height: '100%', background: 'var(--g-1e1e1e)' }}>
 
       {/* ── Toolbar ── */}
       <div style={{
         height: 36, flexShrink: 0,
-        background: '#252526', borderBottom: '1px solid #2d2d30',
+        background: 'var(--g-252526)', borderBottom: '1px solid var(--g-2d2d30)',
         display: 'flex', alignItems: 'center', padding: '0 10px', gap: 8,
         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
-        fontSize: 12, color: '#cccccc',
+        fontSize: 12, color: 'var(--g-cccccc)',
       }}>
-        <Database size={14} style={{ flexShrink: 0, color: '#c586c0' }} />
-        <span style={{ color: '#ffffff', fontWeight: 500 }}>{database}</span>
-        <span style={{ color: '#555' }}>·</span>
-        <span style={{ color: '#858585' }}>{t('erd.tablesAndEdges', { tables: tables.length, edges: edges.length })}</span>
+        <Database size={14} style={{ flexShrink: 0, color: 'var(--c-purple)' }} />
+        <span style={{ color: 'var(--c-strong)', fontWeight: 500 }}>{database}</span>
+        <span style={{ color: 'var(--g-555555)' }}>·</span>
+        <span style={{ color: 'var(--g-858585)' }}>{t('erd.tablesAndEdges', { tables: tables.length, edges: edges.length })}</span>
         <div style={{ flex: 1 }}/>
         <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <button onClick={() => setZoom((z) => Math.max(0.25, +(z - 0.1).toFixed(2)))}
@@ -332,7 +332,7 @@ export default function SchemaDiagramPanel({ connectionId, database, onOpenInEdi
               <path d="M3 8 H13" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
             </svg>
           </button>
-          <span style={{ width: 40, textAlign: 'center', fontFamily: 'monospace', fontSize: 11, color: '#858585' }}>
+          <span style={{ width: 40, textAlign: 'center', fontFamily: 'monospace', fontSize: 11, color: 'var(--g-858585)' }}>
             {Math.round(zoom * 100)}%
           </span>
           <button onClick={() => setZoom((z) => Math.min(2, +(z + 0.1).toFixed(2)))}
@@ -347,22 +347,22 @@ export default function SchemaDiagramPanel({ connectionId, database, onOpenInEdi
                 stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
             </svg>
           </button>
-          <div style={{ width: 1, height: 14, background: '#333', margin: '0 2px' }}/>
+          <div style={{ width: 1, height: 14, background: 'var(--g-333333)', margin: '0 2px' }}/>
           <button
             onClick={toggleZen}
             title={zenMode ? t('erd.exitZen') : t('erd.zen')}
             style={{
               ...btnStyle,
               width: 'auto', padding: '0 8px',
-              color: zenMode ? '#c586c0' : '#858585',
-              border: zenMode ? '1px solid #c586c0' : '1px solid #333',
+              color: zenMode ? 'var(--c-purple)' : 'var(--g-858585)',
+              border: zenMode ? '1px solid var(--c-purple)' : '1px solid var(--g-333333)',
             }}
           >
             <span style={{ fontFamily: 'monospace', fontSize: 10, letterSpacing: 0.5 }}>
               {zenMode ? '✕ Dzen' : 'Dzen'}
             </span>
           </button>
-          <div style={{ width: 1, height: 14, background: '#333', margin: '0 2px' }}/>
+          <div style={{ width: 1, height: 14, background: 'var(--g-333333)', margin: '0 2px' }}/>
           <button
             onClick={() => {
               localStorage.removeItem(`dbstudio:erd:${connectionId}:${database}`)
@@ -418,8 +418,8 @@ export default function SchemaDiagramPanel({ connectionId, database, onOpenInEdi
                 width: '100%', height: '100%',
                 overflow: 'auto',
                 cursor: dragging ? 'grabbing' : 'default',
-                background: '#1e1e1e',
-                backgroundImage: 'radial-gradient(circle, #2a2a2a 1px, transparent 1px)',
+                background: 'var(--g-1e1e1e)',
+                backgroundImage: 'radial-gradient(circle, var(--g-2a2a2a) 1px, transparent 1px)',
                 backgroundSize: '20px 20px',
               }}
             >
@@ -491,7 +491,7 @@ export default function SchemaDiagramPanel({ connectionId, database, onOpenInEdi
 const btnStyle: React.CSSProperties = {
   width: 24, height: 24,
   display: 'flex', alignItems: 'center', justifyContent: 'center',
-  border: '1px solid #333', borderRadius: 3,
-  background: 'transparent', color: '#858585',
+  border: '1px solid var(--g-333333)', borderRadius: 3,
+  background: 'transparent', color: 'var(--g-858585)',
   cursor: 'pointer',
 }

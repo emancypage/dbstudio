@@ -812,6 +812,9 @@ export default function EditorArea({
               onDrop={(e) => handleTabDrop(e, tab.id)}
               onDragEnd={handleTabDragEnd}
               onClick={() => { setActiveTabId(tab.id); if (tab.scriptId) setBottomTab('versions') }}
+              // Middle click closes the tab; preventing mousedown stops Chromium's autoscroll
+              onMouseDown={(e) => { if (e.button === 1) e.preventDefault() }}
+              onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(tab.id) } }}
               style={{
                 opacity: draggingTabId === tab.id ? 0.4 : 1,
                 boxShadow: dragOver?.id === tab.id
@@ -824,18 +827,18 @@ export default function EditorArea({
                   : 'bg-vs-tab text-vs-textDim hover:text-vs-text'
                 }`}
             >
-              {tab.isDiff && <span className="text-[#ce9178] text-[10px]">⇄</span>}
-              {tab.isLog && <ScrollText size={12} className="text-[#dcb67a] shrink-0" />}
-              {tab.tableView && <Table2 size={12} className="text-[#4a9cd6] shrink-0" />}
+              {tab.isDiff && <span className="text-[var(--c-orange)] text-[10px]">⇄</span>}
+              {tab.isLog && <ScrollText size={12} className="text-[var(--c-sand)] shrink-0" />}
+              {tab.tableView && <Table2 size={12} className="text-[var(--c-steel)] shrink-0" />}
               {tab.schemaDiagram && (
-                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" className="shrink-0" style={{ color: '#c586c0' }}>
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" className="shrink-0" style={{ color: 'var(--c-purple)' }}>
                   <rect x="2" y="2" width="5" height="4" rx="0.5" stroke="currentColor" strokeWidth="1.2"/>
                   <rect x="9" y="10" width="5" height="4" rx="0.5" stroke="currentColor" strokeWidth="1.2"/>
                   <path d="M7 4 H9 V12" stroke="currentColor" strokeWidth="1.2"/>
                 </svg>
               )}
               <span>{tab.title}</span>
-              {dirty && <span className="text-[#e6db74] text-xs" title={t('editor.unsavedDot')}>●</span>}
+              {dirty && <span className="text-[var(--c-lime)] text-xs" title={t('editor.unsavedDot')}>●</span>}
               <button
                 onClick={(e) => { e.stopPropagation(); closeTab(tab.id) }}
                 className="hover:text-vs-text opacity-60 hover:opacity-100 transition-opacity ml-0.5"
@@ -919,7 +922,7 @@ export default function EditorArea({
           const viewOnly = activeTab?.scriptId != null && !scopeOk
           if (viewOnly) {
             return (
-              <span className="flex items-center gap-1.5 text-xs text-[#c09030]">
+              <span className="flex items-center gap-1.5 text-xs text-[var(--c-ochre)]">
                 <Eye size={13} />
                 {t('editor.viewOnly')}
               </span>
@@ -943,7 +946,7 @@ export default function EditorArea({
           <button
             onClick={() => saveCurrentVersion(activeTabId)}
             title={t('editor.saveVersionTitle')}
-            className="px-3 py-1 text-xs bg-[#2d5016] hover:bg-[#3a6b1e] text-[#a8cc8c] rounded transition-colors border border-[#4a7c2f]"
+            className="px-3 py-1 text-xs bg-[var(--c-add-bg2)] hover:bg-[var(--c-add-line)] text-[var(--c-moss)] rounded transition-colors border border-[var(--c-add-line2)]"
           >
             {t('editor.saveVersion')}
           </button>
@@ -982,8 +985,8 @@ export default function EditorArea({
           title={safeMode ? t('editor.safeOnTitle') : t('editor.safeOffTitle')}
           className={`ml-auto flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors ${
             safeMode
-              ? 'text-[#4ec9b0] hover:bg-vs-hover'
-              : 'text-[#f48771] bg-[#f48771]/10 hover:bg-[#f48771]/20'
+              ? 'text-[var(--c-teal)] hover:bg-vs-hover'
+              : 'text-[var(--c-red)] bg-[color-mix(in_srgb,var(--c-red)_10%,transparent)] hover:bg-[color-mix(in_srgb,var(--c-red)_20%,transparent)]'
           }`}
         >
           {safeMode
@@ -1070,7 +1073,7 @@ export default function EditorArea({
                   }
                   className={`ml-auto mr-2 flex items-center gap-1 px-2 py-0.5 text-xs rounded transition-colors ${
                     editMode
-                      ? 'text-[#e6db74] bg-[#e6db74]/10 hover:bg-[#e6db74]/20'
+                      ? 'text-[var(--c-lime)] bg-[color-mix(in_srgb,var(--c-lime)_10%,transparent)] hover:bg-[color-mix(in_srgb,var(--c-lime)_20%,transparent)]'
                       : 'text-vs-textDim hover:text-vs-text hover:bg-vs-hover'
                   }`}
                 >
@@ -1080,13 +1083,13 @@ export default function EditorArea({
               )}
             </div>
             {editMode && pendingEdits.size > 0 && (
-              <div className="flex items-center gap-3 px-3 py-1 bg-[#1e3a1e] border-b border-[#3a6b1e] shrink-0 text-xs">
-                <span className="text-[#a8cc8c]">
+              <div className="flex items-center gap-3 px-3 py-1 bg-[var(--c-add-bg)] border-b border-[var(--c-add-line)] shrink-0 text-xs">
+                <span className="text-[var(--c-moss)]">
                   {t('editor.rowsChanged', { count: pendingEdits.size })}
                 </span>
                 <button
                   onClick={executeApply}
-                  className="px-3 py-0.5 bg-[#3a6b1e] hover:bg-[#4a7c2f] text-[#a8cc8c] rounded transition-colors border border-[#4a7c2f]"
+                  className="px-3 py-0.5 bg-[var(--c-add-line)] hover:bg-[var(--c-add-line2)] text-[var(--c-moss)] rounded transition-colors border border-[var(--c-add-line2)]"
                 >
                   {t('editor.applyChanges')}
                 </button>
@@ -1101,17 +1104,17 @@ export default function EditorArea({
             <div className="flex-1 overflow-hidden flex flex-col">
               {bottomTab === 'results' && activeResult?.result && !activeResult.loading &&
                 activeConnectionId && lostConnectionIds.includes(activeConnectionId) && (
-                <div className="flex items-center gap-2 px-3 py-1.5 bg-[#3a1a1a] border-b border-[#6e2828] shrink-0 text-xs">
-                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className="shrink-0 text-[#f48771]">
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-[var(--c-danger-bg)] border-b border-[var(--c-error-line)] shrink-0 text-xs">
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className="shrink-0 text-[var(--c-red)]">
                     <path d="M6 1 L11 10 H1 Z" stroke="currentColor" strokeWidth="1.2" fill="none" strokeLinejoin="round" />
                     <path d="M6 5 V7.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
                     <circle cx="6" cy="9" r="0.5" fill="currentColor" />
                   </svg>
-                  <span className="text-[#f48771]">{t('results.connectionLostStale')}</span>
+                  <span className="text-[var(--c-red)]">{t('results.connectionLostStale')}</span>
                   <button
                     onClick={() => activeConnectionId && reconnect(activeConnectionId)}
                     className="ml-1 px-2 py-0.5 rounded text-[10px] font-semibold"
-                    style={{ background: 'rgba(244,135,113,0.15)', color: '#f48771', border: '1px solid rgba(244,135,113,0.3)' }}
+                    style={{ background: 'rgba(244,135,113,0.15)', color: 'var(--c-red)', border: '1px solid rgba(244,135,113,0.3)' }}
                   >
                     {t('connections.reconnect')}
                   </button>
@@ -1154,7 +1157,7 @@ export default function EditorArea({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="bg-vs-sidebar border border-vs-border rounded-lg shadow-xl w-[420px] p-6 flex flex-col gap-4">
             <div className="flex items-center gap-3">
-              <ShieldCheck size={22} className="text-[#4ec9b0] shrink-0" />
+              <ShieldCheck size={22} className="text-[var(--c-teal)] shrink-0" />
               <span className="text-vs-text font-semibold">{t('safeMode.title')}</span>
             </div>
             <p className="text-sm text-vs-textDim leading-relaxed">
@@ -1169,7 +1172,7 @@ export default function EditorArea({
               </button>
               <button
                 onClick={() => { setBlockedOp(null); executeQuery(undefined, undefined, true) }}
-                className="px-4 py-1.5 text-sm bg-[#f48771]/20 hover:bg-[#f48771]/30 text-[#f48771] rounded transition-colors border border-[#f48771]/40"
+                className="px-4 py-1.5 text-sm bg-[color-mix(in_srgb,var(--c-red)_20%,transparent)] hover:bg-[color-mix(in_srgb,var(--c-red)_30%,transparent)] text-[var(--c-red)] rounded transition-colors border border-[color-mix(in_srgb,var(--c-red)_40%,transparent)]"
               >
                 {t('safeMode.confirm')}
               </button>

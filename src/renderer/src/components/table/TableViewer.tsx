@@ -26,8 +26,8 @@ type EditRecord = { from: unknown; to: string | null }
 type PendingEdits = Map<number, Record<string, EditRecord>>
 
 const TABS: { k: TabKey; labelKey: string }[] = [
+  { k: 'data',      labelKey: 'tableViewer.data' },
   { k: 'structure', labelKey: 'tableViewer.structure' },
-  { k: 'data', labelKey: 'tableViewer.data' },
   { k: 'indexes', labelKey: 'tableViewer.indexes' },
   { k: 'fk', labelKey: 'tableViewer.foreignKeys' },
   { k: 'ddl', labelKey: 'tableViewer.ddl' },
@@ -40,20 +40,20 @@ function declEdit(n: number, t: (key: string, opts?: Record<string, unknown>) =>
 // ── Column kind icon ────────────────────────────────────────────────────────
 
 function ColIcon({ col }: { col: ColumnInfo }) {
-  if (col.key === 'PRI') return <KeyRound size={12} className="text-[#ffd700] shrink-0" />
-  if (col.key === 'UNI') return <Key size={12} className="text-[#f48771] shrink-0" />
+  if (col.key === 'PRI') return <KeyRound size={12} className="text-[var(--c-gold)] shrink-0" />
+  if (col.key === 'UNI') return <Key size={12} className="text-[var(--c-red)] shrink-0" />
   if (col.key === 'MUL') return col.refTable
-    ? <Link2 size={12} className="text-[#4ec9b0] shrink-0" />
-    : <Hash size={12} className="text-[#569cd6] shrink-0" />
+    ? <Link2 size={12} className="text-[var(--c-teal)] shrink-0" />
+    : <Hash size={12} className="text-[var(--c-blue)] shrink-0" />
   return <Columns3 size={12} className="text-vs-textDim shrink-0" />
 }
 
 function KeyBadge({ k }: { k: string }) {
   const styles: Record<string, string> = {
-    PK: 'bg-[#ffd70022] text-[#ffd700]',
-    FK: 'bg-[#c586c022] text-[#c586c0]',
-    UNI: 'bg-[#f4877122] text-[#f48771]',
-    MUL: 'bg-[#569cd622] text-[#569cd6]',
+    PK: 'bg-[color-mix(in_srgb,var(--c-gold)_13.3%,transparent)] text-[var(--c-gold)]',
+    FK: 'bg-[color-mix(in_srgb,var(--c-purple)_13.3%,transparent)] text-[var(--c-purple)]',
+    UNI: 'bg-[color-mix(in_srgb,var(--c-red)_13.3%,transparent)] text-[var(--c-red)]',
+    MUL: 'bg-[color-mix(in_srgb,var(--c-blue)_13.3%,transparent)] text-[var(--c-blue)]',
   }
   return (
     <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider ${styles[k] ?? 'bg-vs-hover text-vs-textDim'}`}>
@@ -88,24 +88,24 @@ function InlinePendingBar({
       {showBar && (
         <div className={`flex items-stretch rounded border overflow-hidden text-[11px] ${
           isSaved
-            ? 'border-[#4ec9b0] shadow-[0_0_0_2px_#4ec9b022]'
-            : 'border-[#c586c0] shadow-[0_0_0_2px_#c586c022]'
+            ? 'border-[var(--c-teal)] shadow-[0_0_0_2px_color-mix(in srgb, var(--c-teal) 13.3%, transparent)]'
+            : 'border-[var(--c-purple)] shadow-[0_0_0_2px_color-mix(in srgb, var(--c-purple) 13.3%, transparent)]'
         }`}>
           {/* status segment */}
           <div className={`flex items-center gap-1.5 px-2.5 border-r border-vs-border shrink-0 ${
-            isSaved ? 'bg-[#4ec9b018]' : 'bg-[#c586c014]'
+            isSaved ? 'bg-[color-mix(in_srgb,var(--c-teal)_9.4%,transparent)]' : 'bg-[color-mix(in_srgb,var(--c-purple)_7.8%,transparent)]'
           }`}>
             {isSaving ? (
-              <span className="w-[9px] h-[9px] rounded-full border-[1.5px] border-[#c586c0] border-t-transparent animate-spin shrink-0" />
+              <span className="w-[9px] h-[9px] rounded-full border-[1.5px] border-[var(--c-purple)] border-t-transparent animate-spin shrink-0" />
             ) : isSaved ? (
               <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
-                <circle cx="8" cy="8" r="7" stroke="#4ec9b0" strokeWidth="1.5"/>
-                <path d="M5 8L7.2 10.2L11.5 5.6" stroke="#4ec9b0" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+                <circle cx="8" cy="8" r="7" style={{ stroke: 'var(--c-teal)' }} strokeWidth="1.5"/>
+                <path d="M5 8L7.2 10.2L11.5 5.6" style={{ stroke: 'var(--c-teal)' }} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>
             ) : (
-              <span className="w-[7px] h-[7px] rounded-full bg-[#c586c0] animate-pulse shrink-0" />
+              <span className="w-[7px] h-[7px] rounded-full bg-[var(--c-purple)] animate-pulse shrink-0" />
             )}
-            <span className={`font-medium whitespace-nowrap ${isSaved ? 'text-[#4ec9b0]' : 'text-vs-text'}`}>
+            <span className={`font-medium whitespace-nowrap ${isSaved ? 'text-[var(--c-teal)]' : 'text-vs-text'}`}>
               {isSaving ? t('tableViewer.saving')
                 : isSaved ? `${t('tableViewer.saved')} · ${lastSavedCount}`
                 : declEdit(editCellCount, t as (key: string, opts?: Record<string, unknown>) => string)}
@@ -127,7 +127,7 @@ function InlinePendingBar({
 
               <button
                 onClick={onDiscard}
-                className="flex items-center gap-1.5 px-2 border-r border-vs-border text-vs-textDim hover:text-[#f48771] hover:bg-vs-hover transition-colors"
+                className="flex items-center gap-1.5 px-2 border-r border-vs-border text-vs-textDim hover:text-[var(--c-red)] hover:bg-vs-hover transition-colors"
                 title={t('tableViewer.discardAll')}
               >
                 <svg width="10" height="10" viewBox="0 0 16 16" fill="none">
@@ -153,7 +153,7 @@ function InlinePendingBar({
       )}
 
       {saveError && !showBar && (
-        <span className="flex items-center text-[10px] text-[#f48771] max-w-[200px] truncate">{saveError}</span>
+        <span className="flex items-center text-[10px] text-[var(--c-red)] max-w-[200px] truncate">{saveError}</span>
       )}
 
       {/* protection toggle */}
@@ -161,8 +161,8 @@ function InlinePendingBar({
         onClick={onToggle}
         className={`flex items-center gap-1.5 px-2.5 rounded border text-[11px] font-medium transition-colors ${
           isProtected
-            ? 'border-[#4ec9b044] text-[#4ec9b0] bg-[#4ec9b010] hover:bg-[#4ec9b020]'
-            : 'border-[#c586c044] text-[#c586c0] bg-[#c586c010] hover:bg-[#c586c020]'
+            ? 'border-[color-mix(in_srgb,var(--c-teal)_26.7%,transparent)] text-[var(--c-teal)] bg-[color-mix(in_srgb,var(--c-teal)_6.3%,transparent)] hover:bg-[color-mix(in_srgb,var(--c-teal)_12.5%,transparent)]'
+            : 'border-[color-mix(in_srgb,var(--c-purple)_26.7%,transparent)] text-[var(--c-purple)] bg-[color-mix(in_srgb,var(--c-purple)_6.3%,transparent)] hover:bg-[color-mix(in_srgb,var(--c-purple)_12.5%,transparent)]'
         }`}
         title={isProtected
           ? t('tableViewer.protectionOnTitle')
@@ -231,15 +231,15 @@ function DiffReview({
   return (
     <div
       className="absolute top-[113px] right-2 z-30 w-[560px] max-h-[300px] flex flex-col rounded-md shadow-2xl overflow-hidden text-[11px]"
-      style={{ background: '#252526', border: '1px solid #454545' }}
+      style={{ background: 'var(--g-252526)', border: '1px solid var(--g-454545)' }}
     >
-      <div className="flex items-center gap-2 px-3 py-2 shrink-0" style={{ borderBottom: '1px solid #3a3a3a', background: '#2d2d2d' }}>
-        <span className="text-[#d4d4d4] font-medium text-[12px]">{t('tableViewer.unsavedChanges')}</span>
-        <span className="px-1.5 py-0.5 rounded bg-[#c586c022] text-[#c586c0] text-[9px] font-bold tracking-wider">
+      <div className="flex items-center gap-2 px-3 py-2 shrink-0" style={{ borderBottom: '1px solid var(--g-3a3a3a)', background: 'var(--g-2d2d2d)' }}>
+        <span className="text-[var(--g-d4d4d4)] font-medium text-[12px]">{t('tableViewer.unsavedChanges')}</span>
+        <span className="px-1.5 py-0.5 rounded bg-[color-mix(in_srgb,var(--c-purple)_13.3%,transparent)] text-[var(--c-purple)] text-[9px] font-bold tracking-wider">
           {entries.length}
         </span>
         <div className="flex-1" />
-        <button onClick={onClose} className="text-[#858585] hover:text-[#d4d4d4] text-base leading-none px-1">×</button>
+        <button onClick={onClose} className="text-[var(--g-858585)] hover:text-[var(--g-d4d4d4)] text-base leading-none px-1">×</button>
       </div>
 
       <div className="flex-1 overflow-auto font-mono">
@@ -247,24 +247,24 @@ function DiffReview({
           <div
             key={i}
             className="flex items-center gap-2 px-3 py-2 min-w-0"
-            style={{ borderBottom: '1px solid #3a3a3a' }}
-            onMouseEnter={(ev) => (ev.currentTarget.style.background = '#2a2a2a')}
+            style={{ borderBottom: '1px solid var(--g-3a3a3a)' }}
+            onMouseEnter={(ev) => (ev.currentTarget.style.background = 'var(--g-2a2a2a)')}
             onMouseLeave={(ev) => (ev.currentTarget.style.background = 'transparent')}
           >
-            <span className="shrink-0 px-1 py-px rounded text-[#858585] text-[9px] font-bold tracking-wider" style={{ background: '#333' }}>UPD</span>
-            <span className="text-[#858585] text-[10px] shrink-0">{rowLabel(e.rowIdx)}</span>
-            <span className="text-[#c586c0] shrink-0">{e.col}</span>
-            <span className="line-through text-[#f48771] max-w-[130px] truncate shrink-0" title={displayVal(e.from)}>
+            <span className="shrink-0 px-1 py-px rounded text-[var(--g-858585)] text-[9px] font-bold tracking-wider" style={{ background: 'var(--g-333333)' }}>UPD</span>
+            <span className="text-[var(--g-858585)] text-[10px] shrink-0">{rowLabel(e.rowIdx)}</span>
+            <span className="text-[var(--c-purple)] shrink-0">{e.col}</span>
+            <span className="line-through text-[var(--c-red)] max-w-[130px] truncate shrink-0" title={displayVal(e.from)}>
               {displayVal(e.from)}
             </span>
-            <span className="text-[#858585] shrink-0">→</span>
-            <span className="text-[#4ec9b0] px-1.5 rounded max-w-[150px] truncate" style={{ background: 'rgba(78,201,176,0.1)' }} title={e.to ?? 'NULL'}>
+            <span className="text-[var(--g-858585)] shrink-0">→</span>
+            <span className="text-[var(--c-teal)] px-1.5 rounded max-w-[150px] truncate" style={{ background: 'rgba(78,201,176,0.1)' }} title={e.to ?? 'NULL'}>
               {e.to ?? 'NULL'}
             </span>
             <div className="flex-1 min-w-0" />
             <button
               onClick={() => onRevert(e.rowIdx, e.col)}
-              className="shrink-0 text-[10px] px-1 font-sans text-[#858585] hover:text-[#f48771] transition-colors"
+              className="shrink-0 text-[10px] px-1 font-sans text-[var(--g-858585)] hover:text-[var(--c-red)] transition-colors"
             >
               ↩ {t('tableViewer.revertChange')}
             </button>
@@ -272,11 +272,11 @@ function DiffReview({
         ))}
       </div>
 
-      <div className="h-[26px] flex items-center gap-2 px-3 text-[10px] font-mono shrink-0 text-[#858585]" style={{ borderTop: '1px solid #3a3a3a', background: '#1e1e1e' }}>
+      <div className="h-[26px] flex items-center gap-2 px-3 text-[10px] font-mono shrink-0 text-[var(--g-858585)]" style={{ borderTop: '1px solid var(--g-3a3a3a)', background: 'var(--g-1e1e1e)' }}>
         <span>SQL:</span>
-        <span className="text-[#d4d4d4]">UPDATE {database}.{table} SET …</span>
+        <span className="text-[var(--g-d4d4d4)]">UPDATE {database}.{table} SET …</span>
         <div className="flex-1" />
-        <span className="text-[#c586c0]">{pendingEdits.size} statements</span>
+        <span className="text-[var(--c-purple)]">{pendingEdits.size} statements</span>
       </div>
     </div>
   )
@@ -309,12 +309,12 @@ function StructureTab({ columns }: { columns: ColumnInfo[] }) {
               <tr key={col.name} className="border-b border-vs-border hover:bg-vs-hover/50">
                 <td className="px-2.5 py-1.5 text-vs-textMuted w-8">{i + 1}</td>
                 <td className="px-2 py-1.5 w-6"><ColIcon col={col} /></td>
-                <td className={`px-2.5 py-1.5 ${col.key === 'PRI' ? 'text-[#ffd700] font-medium' : col.key === 'MUL' && col.refTable ? 'text-[#c586c0]' : 'text-vs-text'}`}>
+                <td className={`px-2.5 py-1.5 ${col.key === 'PRI' ? 'text-[var(--c-gold)] font-medium' : col.key === 'MUL' && col.refTable ? 'text-[var(--c-purple)]' : 'text-vs-text'}`}>
                   {col.name}
                 </td>
-                <td className="px-2.5 py-1.5 text-[#4ec9b0]">{col.type}</td>
+                <td className="px-2.5 py-1.5 text-[var(--c-teal)]">{col.type}</td>
                 <td className="px-2.5 py-1.5">
-                  {!col.nullable ? <span className="text-[#4ec9b0] text-[10px]">✓</span> : <span className="text-vs-textMuted text-[10px]">—</span>}
+                  {!col.nullable ? <span className="text-[var(--c-teal)] text-[10px]">✓</span> : <span className="text-vs-textMuted text-[10px]">—</span>}
                 </td>
                 <td className="px-2.5 py-1.5 text-vs-textMuted">{col.default ?? ''}</td>
                 <td className="px-2.5 py-1.5">
@@ -563,7 +563,7 @@ function DataTab({
           {t('tableViewer.refresh')}
         </button>
         {!loading && (
-          <span className="text-[#4ec9b0] font-mono text-[10px]">
+          <span className="text-[var(--c-teal)] font-mono text-[10px]">
             ● {t('tableViewer.rowsLoaded', { count: rowCount })}
             {totalCount !== null ? ` · ${t('tableViewer.totalRows', { count: totalCount.toLocaleString() })}` : ''}
             {result?.durationMs != null ? ` · ${result.durationMs} ${t('results.ms')}` : ''}
@@ -573,13 +573,13 @@ function DataTab({
 
       {/* edit mode hint banner */}
       {!isProtected && (
-        <div className="flex items-center gap-2 px-2.5 py-1 border-b border-[#c586c030] bg-[#c586c008] shrink-0 text-[10px]">
+        <div className="flex items-center gap-2 px-2.5 py-1 border-b border-[color-mix(in_srgb,var(--c-purple)_18.8%,transparent)] bg-[color-mix(in_srgb,var(--c-purple)_3.1%,transparent)] shrink-0 text-[10px]">
           <svg width="12" height="12" viewBox="0 0 16 16" fill="none" className="shrink-0">
-            <path d="M8 1L15 14L1 14Z" stroke="#c586c0" strokeWidth="1.2" fill="none"/>
-            <path d="M8 6V10" stroke="#c586c0" strokeWidth="1.4" strokeLinecap="round"/>
-            <circle cx="8" cy="12" r="0.8" fill="#c586c0"/>
+            <path d="M8 1L15 14L1 14Z" style={{ stroke: 'var(--c-purple)' }} strokeWidth="1.2" fill="none"/>
+            <path d="M8 6V10" style={{ stroke: 'var(--c-purple)' }} strokeWidth="1.4" strokeLinecap="round"/>
+            <circle cx="8" cy="12" r="0.8" style={{ fill: 'var(--c-purple)' }}/>
           </svg>
-          <span className="text-[#c586c0]">{t('tableViewer.editModeHint')}</span>
+          <span className="text-[var(--c-purple)]">{t('tableViewer.editModeHint')}</span>
           <div className="flex-1" />
           <span className="text-vs-textMuted font-mono flex items-center gap-0.5">
             <kbd className="inline-block px-1.5 bg-vs-input border border-vs-border rounded text-[9px] font-bold">Enter</kbd>
@@ -643,9 +643,9 @@ function DataTab({
 function IndexesTab({ indexes }: { indexes: IndexInfo[] }) {
   const { t } = useTranslation()
   function kindStyle(k: string) {
-    if (k === 'PK') return 'bg-[#ffd70022] text-[#ffd700]'
-    if (k === 'UNIQUE') return 'bg-[#f4877122] text-[#f48771]'
-    return 'bg-[#4ec9b022] text-[#4ec9b0]'
+    if (k === 'PK') return 'bg-[color-mix(in_srgb,var(--c-gold)_13.3%,transparent)] text-[var(--c-gold)]'
+    if (k === 'UNIQUE') return 'bg-[color-mix(in_srgb,var(--c-red)_13.3%,transparent)] text-[var(--c-red)]'
+    return 'bg-[color-mix(in_srgb,var(--c-teal)_13.3%,transparent)] text-[var(--c-teal)]'
   }
   return (
     <div className="flex-1 overflow-auto">
@@ -663,7 +663,7 @@ function IndexesTab({ indexes }: { indexes: IndexInfo[] }) {
               <td className="px-2.5 py-2 w-16">
                 <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider ${kindStyle(ix.kind)}`}>{ix.kind}</span>
               </td>
-              <td className={`px-2.5 py-2 ${ix.kind === 'PK' ? 'text-[#ffd700]' : 'text-vs-text'}`}>{ix.name}</td>
+              <td className={`px-2.5 py-2 ${ix.kind === 'PK' ? 'text-[var(--c-gold)]' : 'text-vs-text'}`}>{ix.name}</td>
               <td className="px-2.5 py-2">
                 <span className="flex gap-1.5 flex-wrap">
                   {ix.columns.map((c, ci) => (
@@ -673,9 +673,9 @@ function IndexesTab({ indexes }: { indexes: IndexInfo[] }) {
                   ))}
                 </span>
               </td>
-              <td className="px-2.5 py-2 text-[#4ec9b0]">{ix.type}</td>
+              <td className="px-2.5 py-2 text-[var(--c-teal)]">{ix.type}</td>
               <td className="px-2.5 py-2">
-                {ix.unique ? <span className="text-[#4ec9b0] text-[10px]">✓ UNIQUE</span> : <span className="text-vs-textMuted text-[10px]">—</span>}
+                {ix.unique ? <span className="text-[var(--c-teal)] text-[10px]">✓ UNIQUE</span> : <span className="text-vs-textMuted text-[10px]">—</span>}
               </td>
               <td className="px-2.5 py-2 text-[10px] text-vs-textMuted">{ix.nullable ? 'allow' : 'NOT NULL'}</td>
               <td className="px-2.5 py-2">
@@ -683,7 +683,7 @@ function IndexesTab({ indexes }: { indexes: IndexInfo[] }) {
                   <span className="flex items-center gap-2">
                     <span className="text-vs-text min-w-[22px] text-right">{ix.cardinality}</span>
                     <span className="w-[60px] h-[4px] rounded-full overflow-hidden bg-vs-borderStrong">
-                      <span className="block h-full rounded-full bg-[#4ec9b0]"
+                      <span className="block h-full rounded-full bg-[var(--c-teal)]"
                         style={{ width: `${Math.min(100, (ix.cardinality / Math.max(...indexes.map((i) => i.cardinality ?? 0), 1)) * 100)}%` }} />
                     </span>
                   </span>
@@ -697,7 +697,7 @@ function IndexesTab({ indexes }: { indexes: IndexInfo[] }) {
         <div className="flex items-center justify-center h-20 text-vs-textMuted text-[11px]">{t('tableViewer.noIndexes')}</div>
       )}
       <div className="mx-3 mt-3 px-3 py-2 border border-dashed border-vs-border rounded text-[11px] text-vs-textDim flex items-center gap-2">
-        <span className="text-[#4ec9b0] text-sm">+</span>{t('tableViewer.addIndex')}
+        <span className="text-[var(--c-teal)] text-sm">+</span>{t('tableViewer.addIndex')}
         <span className="ml-auto font-mono text-[10px] text-vs-textMuted">
           {t('tableViewer.indexCount', { count: indexes.length })}
           {' · '}{indexes.filter((i) => i.kind === 'PK').length} PK
@@ -721,10 +721,10 @@ function ForeignKeysTab({ fks, table, dbType, onNavigateToTable }: {
   const [expandedFk, setExpandedFk] = useState<string | null>(null)
 
   function actionStyle(action: string) {
-    if (action === 'CASCADE') return 'bg-[#c586c022] text-[#c586c0] border-[#c586c044]'
+    if (action === 'CASCADE') return 'bg-[color-mix(in_srgb,var(--c-purple)_13.3%,transparent)] text-[var(--c-purple)] border-[color-mix(in_srgb,var(--c-purple)_26.7%,transparent)]'
     if (action === 'RESTRICT' || action === 'NO ACTION') return 'bg-vs-input text-vs-text border-vs-border'
-    if (action === 'SET NULL') return 'bg-[#f4877122] text-[#f48771] border-[#f4877144]'
-    if (action === 'SET DEFAULT') return 'bg-[#569cd622] text-[#569cd6] border-[#569cd644]'
+    if (action === 'SET NULL') return 'bg-[color-mix(in_srgb,var(--c-red)_13.3%,transparent)] text-[var(--c-red)] border-[color-mix(in_srgb,var(--c-red)_26.7%,transparent)]'
+    if (action === 'SET DEFAULT') return 'bg-[color-mix(in_srgb,var(--c-blue)_13.3%,transparent)] text-[var(--c-blue)] border-[color-mix(in_srgb,var(--c-blue)_26.7%,transparent)]'
     return 'bg-vs-input text-vs-text border-vs-border'
   }
 
@@ -744,11 +744,11 @@ function ForeignKeysTab({ fks, table, dbType, onNavigateToTable }: {
             return (
               <React.Fragment key={fk.name}>
                 <tr className="border-b border-vs-border hover:bg-vs-hover/50 cursor-pointer" onClick={() => setExpandedFk(isExpanded ? null : fk.name)}>
-                  <td className="px-2.5 py-2 w-8"><Link2 size={13} className="text-[#c586c0]" /></td>
-                  <td className="px-2.5 py-2 text-[#c586c0]">{fk.name}</td>
+                  <td className="px-2.5 py-2 w-8"><Link2 size={13} className="text-[var(--c-purple)]" /></td>
+                  <td className="px-2.5 py-2 text-[var(--c-purple)]">{fk.name}</td>
                   <td className="px-2.5 py-2">
                     <span className="flex gap-1">
-                      {fk.columns.map((c) => <span key={c} className="px-1.5 py-0.5 rounded bg-[#c586c022] text-[#c586c0] text-[10px]">{c}</span>)}
+                      {fk.columns.map((c) => <span key={c} className="px-1.5 py-0.5 rounded bg-[color-mix(in_srgb,var(--c-purple)_13.3%,transparent)] text-[var(--c-purple)] text-[10px]">{c}</span>)}
                     </span>
                   </td>
                   <td className="px-2.5 py-2 text-vs-textDim text-sm">→</td>
@@ -761,7 +761,7 @@ function ForeignKeysTab({ fks, table, dbType, onNavigateToTable }: {
                   </td>
                   <td className="px-2.5 py-2">
                     <span className="flex gap-1">
-                      {fk.refColumns.map((c) => <span key={c} className="px-1.5 py-0.5 rounded bg-[#ffd70022] text-[#ffd700] text-[10px]">{c}</span>)}
+                      {fk.refColumns.map((c) => <span key={c} className="px-1.5 py-0.5 rounded bg-[color-mix(in_srgb,var(--c-gold)_13.3%,transparent)] text-[var(--c-gold)] text-[10px]">{c}</span>)}
                     </span>
                   </td>
                   <td className="px-2.5 py-2"><span className={`px-1.5 py-0.5 rounded text-[10px] border ${actionStyle(fk.onUpdate)}`}>{fk.onUpdate}</span></td>
@@ -775,25 +775,25 @@ function ForeignKeysTab({ fks, table, dbType, onNavigateToTable }: {
                     <td colSpan={9} className="px-3 py-4 bg-vs-bg">
                       <div className="text-[10px] uppercase tracking-wider text-vs-textDim mb-3">{t('tableViewer.fkDiagram')}</div>
                       <div className="flex items-center gap-4">
-                        <div className="border border-[#c586c088] rounded bg-vs-bg font-mono text-[11px] min-w-[160px]">
-                          <div className="px-2.5 py-1.5 bg-[#c586c018] text-[#c586c0] border-b border-vs-border font-semibold">{table}</div>
+                        <div className="border border-[color-mix(in_srgb,var(--c-purple)_53.3%,transparent)] rounded bg-vs-bg font-mono text-[11px] min-w-[160px]">
+                          <div className="px-2.5 py-1.5 bg-[color-mix(in_srgb,var(--c-purple)_9.4%,transparent)] text-[var(--c-purple)] border-b border-vs-border font-semibold">{table}</div>
                           {fk.columns.map((c) => (
-                            <div key={c} className="px-2.5 py-1.5 text-[#c586c0] flex justify-between">
+                            <div key={c} className="px-2.5 py-1.5 text-[var(--c-purple)] flex justify-between">
                               <span>{c}</span><span className="text-vs-textMuted text-[10px]">FK</span>
                             </div>
                           ))}
                         </div>
                         <div className="flex-1 relative h-6">
-                          <div className="absolute top-1/2 left-0 right-0 border-t border-dashed border-[#c586c0] -translate-y-1/2" />
+                          <div className="absolute top-1/2 left-0 right-0 border-t border-dashed border-[var(--c-purple)] -translate-y-1/2" />
                           <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-vs-bg px-2 text-vs-textDim text-[10px] font-mono">N : 1</span>
-                          <span className="absolute right-0 top-1/2 -translate-y-1/2 text-[#c586c0] text-sm">▶</span>
+                          <span className="absolute right-0 top-1/2 -translate-y-1/2 text-[var(--c-purple)] text-sm">▶</span>
                         </div>
                         <div className="border border-vs-accent/50 rounded bg-vs-bg font-mono text-[11px] min-w-[160px]">
                           <div className="px-2.5 py-1.5 bg-vs-accent/10 text-vs-text border-b border-vs-border font-semibold flex items-center gap-1.5">
                             <Table2 size={11} className="text-vs-accent" />{fk.refTable}
                           </div>
                           {fk.refColumns.map((c) => (
-                            <div key={c} className="px-2.5 py-1.5 text-[#ffd700] flex justify-between">
+                            <div key={c} className="px-2.5 py-1.5 text-[var(--c-gold)] flex justify-between">
                               <span>{c}</span><span className="text-vs-textMuted text-[10px]">PK</span>
                             </div>
                           ))}
@@ -852,12 +852,12 @@ function DdlTab({ ddl, database, table, dbType, onOpenInEditor }: {
     while ((m = re.exec(line)) !== null) {
       const tok = m[0]
       let color: string | undefined
-      if (/^`.*`$/.test(tok) || /^"[^"]+"$/.test(tok)) color = '#9cdcfe'
-      else if (/^'.*'$/.test(tok)) color = '#ce9178'
-      else if (/^\d+$/.test(tok)) color = '#b5cea8'
-      else if (KEYWORDS.has(tok.toUpperCase())) color = '#569cd6'
-      else if (TYPES.has(tok.toUpperCase())) color = '#ffd700'
-      else if (/^[(),;=]$/.test(tok)) color = '#d4d4d4'
+      if (/^`.*`$/.test(tok) || /^"[^"]+"$/.test(tok)) color = 'var(--c-sky)'
+      else if (/^'.*'$/.test(tok)) color = 'var(--c-orange)'
+      else if (/^\d+$/.test(tok)) color = 'var(--c-green)'
+      else if (KEYWORDS.has(tok.toUpperCase())) color = 'var(--c-blue)'
+      else if (TYPES.has(tok.toUpperCase())) color = 'var(--c-gold)'
+      else if (/^[(),;=]$/.test(tok)) color = 'var(--g-d4d4d4)'
       out.push(color ? <span key={k++} style={{ color }}>{tok}</span> : <span key={k++}>{tok}</span>)
     }
     return out
@@ -908,7 +908,7 @@ function DdlTab({ ddl, database, table, dbType, onOpenInEditor }: {
       <div className="h-[22px] border-t border-vs-border bg-vs-panel flex items-center px-2.5 gap-3 text-[10px] text-vs-textMuted font-mono shrink-0">
         <span>SQL</span><span>·</span><span>{displayLines.length} {t('queryLog.rows')}</span>
         <div className="flex-1" />
-        {ddl && <span className="text-[#4ec9b0]">● {t('tableViewer.ddlSyntaxOk')}</span>}
+        {ddl && <span className="text-[var(--c-teal)]">● {t('tableViewer.ddlSyntaxOk')}</span>}
       </div>
     </div>
   )
@@ -923,7 +923,7 @@ export default function TableViewer({ connectionId, database, table, savedState,
   const { t } = useTranslation()
   const { connections } = useConnections()
   const dbType: DbType = connections.find((c) => c.id === connectionId)?.type ?? 'mysql'
-  const [tab, setTab] = useState<TabKey>((savedState?.activeSubTab as TabKey) ?? 'structure')
+  const [tab, setTab] = useState<TabKey>((savedState?.activeSubTab as TabKey) ?? 'data')
   const filterStateRef = useRef({ whereClause: savedState?.whereClause ?? '', orderBy: savedState?.orderBy ?? '', limit: savedState?.limit ?? 200 })
   const [columns, setColumns] = useState<ColumnInfo[]>([])
   const [indexes, setIndexes] = useState<IndexInfo[]>([])
@@ -1070,7 +1070,7 @@ export default function TableViewer({ connectionId, database, table, savedState,
   if (error) {
     return (
       <div className="flex-1 flex items-center justify-center p-6">
-        <div className="text-[12px] text-[#f48771] bg-[#f4877110] border border-[#f4877140] rounded p-4 max-w-xl">{error}</div>
+        <div className="text-[12px] text-[var(--c-red)] bg-[color-mix(in_srgb,var(--c-red)_6.3%,transparent)] border border-[color-mix(in_srgb,var(--c-red)_25.1%,transparent)] rounded p-4 max-w-xl">{error}</div>
       </div>
     )
   }
@@ -1094,10 +1094,10 @@ export default function TableViewer({ connectionId, database, table, savedState,
             >
               {t(tabItem.labelKey as any)}
               {tabItem.k === 'fk' && fks.length > 0 && (
-                <span className="ml-1 px-1 py-0.5 rounded bg-[#c586c022] text-[#c586c0] text-[9px]">{fks.length}</span>
+                <span className="ml-1 px-1 py-0.5 rounded bg-[color-mix(in_srgb,var(--c-purple)_13.3%,transparent)] text-[var(--c-purple)] text-[9px]">{fks.length}</span>
               )}
               {tabItem.k === 'data' && editCellCount > 0 && (
-                <span className="ml-1 w-[6px] h-[6px] rounded-full bg-[#c586c0] inline-block align-middle" />
+                <span className="ml-1 w-[6px] h-[6px] rounded-full bg-[var(--c-purple)] inline-block align-middle" />
               )}
             </button>
           )

@@ -49,17 +49,17 @@ function DiffIndicator({ added, removed, dim }: { added: number; removed: number
   return (
     <div className={`flex items-center gap-1 shrink-0 ${opacity}`}>
       {added > 0 && (
-        <span className="text-[#4ec9b0] text-[10px] font-mono leading-none">+{added}</span>
+        <span className="text-[var(--c-teal)] text-[10px] font-mono leading-none">+{added}</span>
       )}
       {removed > 0 && (
-        <span className="text-[#f48771] text-[10px] font-mono leading-none">-{removed}</span>
+        <span className="text-[var(--c-red)] text-[10px] font-mono leading-none">-{removed}</span>
       )}
       <div className="flex gap-[2px]">
         {Array.from({ length: greenCount }).map((_, i) => (
-          <div key={`g${i}`} className="w-[7px] h-[7px] rounded-[1px] bg-[#4ec9b0]" />
+          <div key={`g${i}`} className="w-[7px] h-[7px] rounded-[1px] bg-[var(--c-teal)]" />
         ))}
         {Array.from({ length: redCount }).map((_, i) => (
-          <div key={`r${i}`} className="w-[7px] h-[7px] rounded-[1px] bg-[#f48771]" />
+          <div key={`r${i}`} className="w-[7px] h-[7px] rounded-[1px] bg-[var(--c-red)]" />
         ))}
       </div>
     </div>
@@ -115,15 +115,15 @@ export default function VersionsPanel({
       {/* Stats */}
       {stats && (
         <div className="flex items-center gap-4 px-3 py-1.5 border-b border-vs-border text-xs text-vs-textDim shrink-0">
-          <span>{t('scripts.runs')}: <strong className="text-[#9cdcfe]">{stats.runCount}</strong></span>
+          <span>{t('scripts.runs')}: <strong className="text-[var(--c-sky)]">{stats.runCount}</strong></span>
           {stats.lastRunAt && (
-            <span>{t('scripts.lastRun')}: <strong className="text-[#9cdcfe]">{fmtDate(stats.lastRunAt)}</strong></span>
+            <span>{t('scripts.lastRun')}: <strong className="text-[var(--c-sky)]">{fmtDate(stats.lastRunAt)}</strong></span>
           )}
           {stats.errorCount > 0 && (
-            <span>{t('scripts.errorsCount')}: <strong className="text-[#f48771]">{stats.errorCount}</strong></span>
+            <span>{t('scripts.errorsCount')}: <strong className="text-[var(--c-red)]">{stats.errorCount}</strong></span>
           )}
           {selectedForDiff !== null && (
-            <span className="ml-auto text-[#ce9178]">{t('scripts.selectForDiff')}</span>
+            <span className="ml-auto text-[var(--c-orange)]">{t('scripts.selectForDiff')}</span>
           )}
         </div>
       )}
@@ -141,7 +141,7 @@ export default function VersionsPanel({
               onDoubleClick={() => onLoadVersion(v)}
               className={`flex items-center gap-2 px-2 py-1.5 text-xs border-b border-vs-border cursor-pointer
                 ${isCurrent ? 'bg-vs-selected text-white' : 'hover:bg-vs-hover text-vs-text'}
-                ${isSelectedDiff ? 'outline outline-1 outline-[#ce9178]' : ''}
+                ${isSelectedDiff ? 'outline outline-1 outline-[var(--c-orange)]' : ''}
               `}
             >
               {/* ▶ Load + Execute */}
@@ -151,7 +151,7 @@ export default function VersionsPanel({
                 className={`shrink-0 flex items-center justify-center w-5 h-5 rounded transition-colors
                   ${isCurrent
                     ? 'text-white/80 hover:bg-white/20'
-                    : 'text-[#4ec9b0] hover:bg-[#4ec9b0]/20'
+                    : 'text-[var(--c-teal)] hover:bg-[color-mix(in_srgb,var(--c-teal)_20%,transparent)]'
                   }`}
               >
                 <Play size={11} fill="currentColor" />
@@ -160,13 +160,13 @@ export default function VersionsPanel({
               <GitBranch size={11} className={`shrink-0 ${isCurrent ? 'text-white/60' : 'text-vs-textDim'}`} />
 
               <div className="flex-1 min-w-0">
-                <span className={`font-mono ${isCurrent ? 'text-white' : 'text-[#9cdcfe]'}`}>
+                <span className={`font-mono ${isCurrent ? 'text-white' : 'text-[var(--c-sky)]'}`}>
                   v{versionNumber}
                 </span>
                 <span className={`ml-2 ${isCurrent ? 'text-white/70' : 'text-vs-textDim'}`}>
                   {fmtDate(v.createdAt)}
                 </span>
-                {isCurrent && <span className="ml-2 text-[#4ec9b0] text-[10px]">● {t('scripts.activeVersion')}</span>}
+                {isCurrent && <span className="ml-2 text-[var(--c-teal)] text-[10px]">● {t('scripts.activeVersion')}</span>}
               </div>
 
               <DiffIndicator
@@ -181,10 +181,10 @@ export default function VersionsPanel({
                 onClick={(e) => handleDiffClick(e, v)}
                 className={`shrink-0 p-0.5 transition-colors ${
                   isSelectedDiff
-                    ? 'text-[#ce9178]'
+                    ? 'text-[var(--c-orange)]'
                     : isCurrent
                       ? 'text-white/50 hover:text-white'
-                      : 'text-vs-textDim hover:text-[#9cdcfe]'
+                      : 'text-vs-textDim hover:text-[var(--c-sky)]'
                 }`}
               >
                 <GitCompareArrows size={12} />

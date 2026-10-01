@@ -3,6 +3,7 @@ import { X, Loader2, CheckCircle2, XCircle, ChevronDown, ChevronRight, FolderOpe
 import { useTranslation } from 'react-i18next'
 import type { ConnectionConfig, DbType, SSHConfig } from '@shared/types'
 import { useTags } from '@renderer/context/TagsContext'
+import { TagMark, TagIconPicker } from '@renderer/components/common/TagChip'
 
 interface Props {
   initial?: ConnectionConfig
@@ -26,7 +27,7 @@ type TestState = 'idle' | 'loading' | 'ok' | 'error'
 
 export default function ConnectionModal({ initial, onSave, onClose }: Props) {
   const { t } = useTranslation()
-  const { tags, addTag, deleteTag } = useTags()
+  const { tags, addTag, deleteTag, setTagIcon } = useTags()
 
   const [form, setForm] = useState<Omit<ConnectionConfig, 'id' | 'createdAt'>>(() => {
     if (!initial) return makeEmpty()
@@ -43,6 +44,8 @@ export default function ConnectionModal({ initial, onSave, onClose }: Props) {
   const [showNewTag, setShowNewTag] = useState(false)
   const [newTagLabel, setNewTagLabel] = useState('')
   const [newTagColor, setNewTagColor] = useState('#569cd6')
+  const [newTagIcon, setNewTagIcon] = useState<string | null>(null)
+  const [iconPickerFor, setIconPickerFor] = useState<string | null>(null)
 
   const type = form.type ?? 'mysql'
   const isSQLite = type === 'sqlite'
@@ -72,10 +75,11 @@ export default function ConnectionModal({ initial, onSave, onClose }: Props) {
 
   async function saveNewTag() {
     if (!newTagLabel.trim()) return
-    const tag = addTag(newTagLabel, newTagColor)
+    const tag = addTag(newTagLabel, newTagColor, newTagIcon ?? undefined)
     set('tags', [...(form.tags ?? []), tag.key])
     setNewTagLabel('')
     setNewTagColor('#569cd6')
+    setNewTagIcon(null)
     setShowNewTag(false)
   }
 
@@ -194,21 +198,32 @@ export default function ConnectionModal({ initial, onSave, onClose }: Props) {
                     <button
                       type="button"
                       onClick={() => toggleTag(tag.key)}
+                      onContextMenu={(e) => { e.preventDefault(); setIconPickerFor(iconPickerFor === tag.key ? null : tag.key) }}
+                      title={t('connections.tagIconHint')}
                       className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded border transition-all"
                       style={sel ? {
                         backgroundColor: tag.color + '30',
                         borderColor: tag.color + '90',
-                        color: '#e0e0e0',
+                        color: 'var(--g-e0e0e0)',
                       } : {
                         backgroundColor: 'transparent',
-                        borderColor: '#3a3a3a',
-                        color: '#858585',
+                        borderColor: 'var(--g-3a3a3a)',
+                        color: 'var(--g-858585)',
                       }}
                     >
-                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: tag.color }} />
+                      <span className="flex items-center" style={{ color: tag.color }}><TagMark icon={tag.icon} size={11} /></span>
                       {tag.label}
                       {sel && <Check size={10} className="shrink-0" style={{ color: tag.color }} />}
                     </button>
+                    {/* icon picker for an existing tag (right-click) */}
+                    {iconPickerFor === tag.key && (
+                      <div className="absolute left-0 top-full mt-1 z-20 w-[196px] p-1.5 rounded border border-vs-border bg-vs-sidebar shadow-2xl"
+                        onMouseLeave={() => setIconPickerFor(null)}>
+                        <div className="text-[10px] text-vs-textDim px-0.5 pb-1">{t('connections.tagIcon')} · {tag.label}</div>
+                        <TagIconPicker value={tag.icon} color={tag.color} noneTitle={t('connections.tagIconNone')}
+                          onChange={(icon) => { setTagIcon(tag.key, icon); setIconPickerFor(null) }} />
+                      </div>
+                    )}
                     {/* delete button for custom tags */}
                     {tag.custom && !sel && (
                       <button
@@ -237,7 +252,8 @@ export default function ConnectionModal({ initial, onSave, onClose }: Props) {
 
             {/* Inline new tag form */}
             {showNewTag && (
-              <div className="flex items-center gap-2 mt-1 p-2 rounded border border-vs-border bg-vs-input">
+              <div className="flex flex-col gap-2 mt-1 p-2 rounded border border-vs-border bg-vs-input">
+              <div className="flex items-center gap-2">
                 <input
                   type="color"
                   value={newTagColor}
@@ -263,6 +279,8 @@ export default function ConnectionModal({ initial, onSave, onClose }: Props) {
                   <X size={13} />
                 </button>
               </div>
+              <TagIconPicker value={newTagIcon} color={newTagColor} noneTitle={t('connections.tagIconNone')} onChange={setNewTagIcon} />
+              </div>
             )}
 
             {/* Selected tags preview */}
@@ -274,6 +292,7 @@ export default function ConnectionModal({ initial, onSave, onClose }: Props) {
                   return (
                     <span key={key} className="flex items-center gap-1 px-2 py-0.5 rounded text-white text-[10px] font-mono font-bold"
                       style={{ backgroundColor: tag.color }}>
+                      <TagMark icon={tag.icon} size={9} />
                       {tag.label}
                       <button type="button" onClick={() => toggleTag(key)}
                         className="opacity-70 hover:opacity-100 ml-0.5" style={{ fontSize: 10 }}>×</button>
@@ -296,7 +315,7 @@ export default function ConnectionModal({ initial, onSave, onClose }: Props) {
                 {sshOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                 <span className="flex-1 text-left">{t('connections.sshTunnel')}</span>
                 {sshEnabled && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#4ec9b0]/20 text-[#4ec9b0]">{t('connections.sshEnabled')}</span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[color-mix(in_srgb,var(--c-teal)_20%,transparent)] text-[var(--c-teal)]">{t('connections.sshEnabled')}</span>
                 )}
               </button>
 
@@ -305,7 +324,7 @@ export default function ConnectionModal({ initial, onSave, onClose }: Props) {
                   <div className="flex gap-2 items-center mb-1">
                     <label className="text-xs text-vs-textDim flex-1">{t('connections.enableSshTunnel')}</label>
                     <button type="button" onClick={() => setSshEnabled((v) => !v)}
-                      className={`w-9 h-5 rounded-full transition-colors relative ${sshEnabled ? 'bg-[#4ec9b0]' : 'bg-vs-border'}`}>
+                      className={`w-9 h-5 rounded-full transition-colors relative ${sshEnabled ? 'bg-[var(--c-teal)]' : 'bg-vs-border'}`}>
                       <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all ${sshEnabled ? 'left-4' : 'left-0.5'}`} />
                     </button>
                   </div>

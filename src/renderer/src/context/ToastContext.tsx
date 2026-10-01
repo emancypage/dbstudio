@@ -45,7 +45,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             >
               <span
                 className="shrink-0 text-sm"
-                style={{ color: toast.type === 'warning' ? '#ce9a38' : toast.type === 'error' ? '#f48771' : '#9cdcfe' }}
+                style={{ color: toast.type === 'warning' ? 'var(--c-warn)' : toast.type === 'error' ? 'var(--c-red)' : 'var(--c-sky)' }}
               >
                 {toast.type === 'warning' ? '⚠' : toast.type === 'error' ? '✕' : 'ℹ'}
               </span>
@@ -54,7 +54,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 <button
                   onClick={() => { toast.action!.onClick(); dismiss(toast.id) }}
                   className="shrink-0 px-2.5 py-1 rounded text-[11px] font-medium transition-colors"
-                  style={{ background: 'rgba(0,122,204,0.25)', color: '#4fc3f7', border: '1px solid rgba(0,122,204,0.4)' }}
+                  style={{ background: 'rgba(0,122,204,0.25)', color: 'var(--c-info)', border: '1px solid rgba(0,122,204,0.4)' }}
                 >
                   {toast.action.label}
                 </button>

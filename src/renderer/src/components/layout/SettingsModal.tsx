@@ -83,7 +83,7 @@ function SCopy({ text }: { text: string }) {
       title={t('common.copy')}
       className="w-6 h-6 flex items-center justify-center text-vs-textDim hover:text-vs-text transition-colors"
     >
-      {copied ? <SIcon name="check" size={11} color="#4ec9b0" /> : <SIcon name="copy" size={11} />}
+      {copied ? <SIcon name="check" size={11} color="var(--c-teal)" /> : <SIcon name="copy" size={11} />}
     </button>
   )
 }
@@ -249,17 +249,17 @@ function SecMCP() {
     <>
       {/* Status block */}
       <div className={`flex items-center gap-3 p-3 mb-1 rounded border ${
-        serverRunning ? 'bg-[#4ec9b0]/[0.06] border-[#4ec9b0]/30' : 'bg-[#f48771]/[0.06] border-[#f48771]/30'
+        serverRunning ? 'bg-[color-mix(in_srgb,var(--c-teal)_6%,transparent)] border-[color-mix(in_srgb,var(--c-teal)_30%,transparent)]' : 'bg-[color-mix(in_srgb,var(--c-red)_6%,transparent)] border-[color-mix(in_srgb,var(--c-red)_30%,transparent)]'
       }`}>
         <span
           className="w-2 h-2 rounded-full shrink-0"
           style={{
-            background: serverRunning ? '#4ec9b0' : '#f48771',
+            background: serverRunning ? 'var(--c-teal)' : 'var(--c-red)',
             boxShadow: serverRunning ? '0 0 0 3px rgba(78,201,176,0.18)' : 'none',
           }}
         />
         <div className="flex-1 min-w-0">
-          <div className={`text-xs font-medium ${serverRunning ? 'text-[#4ec9b0]' : 'text-[#f48771]'}`}>
+          <div className={`text-xs font-medium ${serverRunning ? 'text-[var(--c-teal)]' : 'text-[var(--c-red)]'}`}>
             {serverRunning ? t('settings.mcpRunning', { port: serverPort }) : t('settings.mcpStopped')}
           </div>
           <div className="text-2xs text-vs-textDim mt-0.5 font-mono truncate">
@@ -267,7 +267,7 @@ function SecMCP() {
           </div>
         </div>
         {activeSessions.length > 0 && (
-          <span className="text-2xs font-mono text-[#c586c0] shrink-0 truncate max-w-[140px]">
+          <span className="text-2xs font-mono text-[var(--c-purple)] shrink-0 truncate max-w-[140px]">
             🔌 {activeSessions.flatMap((s) => s.databases.map((d) => d.database)).join(', ')}
           </span>
         )}
@@ -301,7 +301,7 @@ function SecMCP() {
           >
             {restarting ? t('settings.mcpApplying') : serverRunning ? t('settings.mcpRestart') : t('settings.mcpStart')}
           </button>
-          {portError && <span className="text-xs text-[#f48771] flex-1">{portError}</span>}
+          {portError && <span className="text-xs text-[var(--c-red)] flex-1">{portError}</span>}
         </div>
       </SRow>
 
@@ -315,8 +315,8 @@ function SecMCP() {
         <SCodeBox value={jsonSnippet} />
       </SRow>
 
-      <div className="mt-4 flex gap-2.5 p-3 rounded text-2xs text-vs-textDim leading-relaxed bg-[#569cd6]/[0.06] border border-[#569cd6]/25">
-        <SIcon name="info" size={14} color="#569cd6" />
+      <div className="mt-4 flex gap-2.5 p-3 rounded text-2xs text-vs-textDim leading-relaxed bg-[color-mix(in_srgb,var(--c-blue)_6%,transparent)] border border-[color-mix(in_srgb,var(--c-blue)_25%,transparent)]">
+        <SIcon name="info" size={14} color="var(--c-blue)" />
         <span>{t('settings.mcpAfterRestart')}</span>
       </div>
     </>
@@ -379,7 +379,7 @@ function SecQueryLog() {
     notifyChanged()
   }
 
-  const dangerBtn = 'px-3 py-1.5 rounded border text-xs transition-colors border-[#a1343477] text-[#f48771] hover:bg-[#a1343433] disabled:opacity-40 disabled:cursor-not-allowed'
+  const dangerBtn = 'px-3 py-1.5 rounded border text-xs transition-colors border-[#a1343477] text-[var(--c-red)] hover:bg-[#a1343433] disabled:opacity-40 disabled:cursor-not-allowed'
   const dateInput = `bg-vs-input border border-vs-border rounded px-2 py-1 text-xs text-vs-text font-mono focus:outline-none focus:border-vs-statusBar ${theme === 'dark' ? '[color-scheme:dark]' : ''}`
   const rangeFrom = parseDateInput(from)
   const rangeTo = parseDateInput(to, 1)
@@ -788,7 +788,7 @@ export default function SettingsModal({ onClose, initialSection }: Props) {
                         <SIcon name={item.icon} size={14} color={isActive ? '#007acc' : 'currentColor'} />
                         <span className="flex-1 text-left">{item.label}</span>
                         {item.badge && !isSearching && (
-                          <span className="px-1 py-0.5 text-[8px] font-bold font-mono tracking-wide bg-[#c586c0]/20 text-[#c586c0] rounded">
+                          <span className="px-1 py-0.5 text-[8px] font-bold font-mono tracking-wide bg-[color-mix(in_srgb,var(--c-purple)_20%,transparent)] text-[var(--c-purple)] rounded">
                             {item.badge}
                           </span>
                         )}

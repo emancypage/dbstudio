@@ -48,7 +48,7 @@ export default function TypedConfirmModal({ title, body, confirmLabel, onConfirm
     >
       <div className="w-[420px] max-w-[92vw] flex flex-col bg-vs-sidebar border border-vs-border rounded shadow-2xl">
         <div className="flex items-center gap-2 px-4 py-2.5 border-b border-vs-border">
-          <AlertTriangle size={14} className="text-[#f48771] shrink-0" />
+          <AlertTriangle size={14} className="text-[var(--c-red)] shrink-0" />
           <span className="text-sm font-semibold text-vs-text flex-1 truncate">{title}</span>
           <button onClick={onClose} disabled={busy} className="text-vs-textDim hover:text-vs-text disabled:opacity-30"><X size={15} /></button>
         </div>
@@ -58,7 +58,7 @@ export default function TypedConfirmModal({ title, body, confirmLabel, onConfirm
           <label className="flex flex-col gap-1.5">
             <span className="text-vs-textDim">
               {t('queryLog.typeToConfirm')}
-              <code className="ml-1 px-1.5 py-0.5 rounded bg-vs-input border border-vs-border font-mono text-[#f48771] select-none">{confirmText}</code>
+              <code className="ml-1 px-1.5 py-0.5 rounded bg-vs-input border border-vs-border font-mono text-[var(--c-red)] select-none">{confirmText}</code>
             </span>
             <input
               ref={inputRef}
@@ -76,7 +76,7 @@ export default function TypedConfirmModal({ title, body, confirmLabel, onConfirm
               autoComplete="off"
               autoCorrect="off"
               autoCapitalize="off"
-              className="w-full bg-vs-input text-vs-text font-mono text-sm px-3 py-1.5 rounded border border-vs-border focus:outline-none focus:border-[#f48771] transition-colors"
+              className="w-full bg-vs-input text-vs-text font-mono text-sm px-3 py-1.5 rounded border border-vs-border focus:outline-none focus:border-[var(--c-red)] transition-colors"
             />
           </label>
         </div>

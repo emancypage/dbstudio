@@ -126,8 +126,8 @@ export default function ExportModal({
   ]
 
   const formats: { key: ExportFormat; label: string; hint: string; icon: React.ReactNode }[] = [
-    { key: 'csv', label: t('tableViewer.exportFormatCsv'), hint: t('tableViewer.exportFormatCsvHint'), icon: <FileSpreadsheet size={18} className="text-[#4ec9b0]" /> },
-    { key: 'sql', label: t('tableViewer.exportFormatSql'), hint: t('tableViewer.exportFormatSqlHint'), icon: <FileCode2 size={18} className="text-[#569cd6]" /> },
+    { key: 'csv', label: t('tableViewer.exportFormatCsv'), hint: t('tableViewer.exportFormatCsvHint'), icon: <FileSpreadsheet size={18} className="text-[var(--c-teal)]" /> },
+    { key: 'sql', label: t('tableViewer.exportFormatSql'), hint: t('tableViewer.exportFormatSqlHint'), icon: <FileCode2 size={18} className="text-[var(--c-blue)]" /> },
   ]
 
   const pct = progress?.total ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : null
@@ -192,7 +192,7 @@ export default function ExportModal({
                   {s.hint && (
                     <span className="font-mono text-[10px] text-vs-textDim truncate min-w-0" title={s.hint}>{s.hint}</span>
                   )}
-                  <span className="ml-auto font-mono text-[10px] text-[#9cdcfe] shrink-0">
+                  <span className="ml-auto font-mono text-[10px] text-[var(--c-sky)] shrink-0">
                     {s.count != null ? s.count.toLocaleString() : s.disabled ? '' : '…'}
                   </span>
                 </label>

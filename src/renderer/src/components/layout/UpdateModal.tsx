@@ -70,10 +70,10 @@ export default function UpdateModal() {
               <p className="text-sm text-vs-textDim">
                 {t('update.downloading', { percent: event.percent })}
               </p>
-              <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.1)' }}>
+              <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ background: 'color-mix(in srgb, var(--vs-text) 10%, transparent)' }}>
                 <div
                   className="h-full rounded-full transition-all duration-300"
-                  style={{ width: `${event.percent}%`, background: '#4ec9b0' }}
+                  style={{ width: `${event.percent}%`, background: 'var(--c-teal)' }}
                 />
               </div>
             </>

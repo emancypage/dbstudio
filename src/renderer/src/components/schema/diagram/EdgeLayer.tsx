@@ -77,7 +77,7 @@ export default function EdgeLayer({ tables, edges, width, height, highlightEdgeI
 
         const isActive = highlightEdgeIds.has(e.id)
         const isDim = hasHighlight && !isActive
-        const stroke = isActive ? '#dcb67a' : isDim ? '#3a3a3a' : '#4a4a4a'
+        const stroke = isActive ? 'var(--c-sand)' : isDim ? 'var(--g-3a3a3a)' : 'var(--g-4a4a4a)'
         const strokeW = isActive ? 1.6 : 1
 
         // Self-loop
