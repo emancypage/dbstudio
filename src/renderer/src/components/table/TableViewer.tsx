@@ -7,6 +7,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import type { ColumnInfo, IndexInfo, ForeignKeyInfo, QueryResult, DbType } from '@shared/types'
 import ResultsGrid, { type ReferenceResolver } from '../results/ResultsGrid'
+import ExportModal from './ExportModal'
 import { useConnections } from '../../context/ConnectionsContext'
 import { quoteIdent, sqlLiteral, supportsUpdateLimit } from '../../lib/sqlDialect'
 
@@ -377,6 +378,7 @@ function DataTab({
   const [page, setPage] = useState(0)
   const [totalCount, setTotalCount] = useState<number | null>(null)
   const [limitInput, setLimitInput] = useState(String(initialLimit))
+  const [exportReq, setExportReq] = useState<{ rows: Record<string, unknown>[]; columns: string[] } | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const runQueryRef = useRef<(p?: number) => Promise<void>>(async () => {})
   const runCountRef = useRef<() => Promise<void>>(async () => {})
@@ -613,8 +615,25 @@ function DataTab({
           }}
           onOpenSql={onOpenSql}
           resolveReference={resolveReference}
+          onExport={(rows, columns) => setExportReq({ rows, columns })}
         />
       </div>
+
+      {exportReq && (
+        <ExportModal
+          connectionId={connectionId}
+          database={database}
+          table={table}
+          dbType={dbType}
+          pkCols={pkCols}
+          whereClause={whereClause}
+          orderBy={orderBy}
+          filterCount={totalCount}
+          selectedRows={exportReq.rows}
+          selectedColumns={exportReq.columns}
+          onClose={() => setExportReq(null)}
+        />
+      )}
     </div>
   )
 }

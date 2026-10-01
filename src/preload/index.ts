@@ -3,7 +3,7 @@ import type {
   ConnectionConfig, TestConnectionResult, TableInfo, ColumnInfo, QueryResult,
   IndexInfo, ForeignKeyInfo, ERDTableData,
   ScriptFile, ScriptVersion, ScriptStats, ScriptSuggestions, HistoryEntry, QueryLogEntry,
-  McpSafeMode, McpServerStatus,
+  McpSafeMode, McpServerStatus, ExportLogPayload,
 } from '../shared/types'
 
 type UpdaterEvent =
@@ -53,6 +53,14 @@ contextBridge.exposeInMainWorld('api', {
     execute: (connectionId: string, database: string | null, sql: string, sourceLabel?: string, scriptId?: string, skipLog?: boolean): Promise<QueryResult> =>
       ipcRenderer.invoke('query:execute', connectionId, database, sql, sourceLabel, scriptId, skipLog)
   },
+  files: {
+    saveDialog: (defaultName: string, format: 'csv' | 'sql'): Promise<string | null> =>
+      ipcRenderer.invoke('files:saveDialog', defaultName, format),
+    write: (filePath: string, content: string, append: boolean): Promise<void> =>
+      ipcRenderer.invoke('files:write', filePath, content, append),
+    reveal: (filePath: string): Promise<void> =>
+      ipcRenderer.invoke('files:reveal', filePath),
+  },
   queryLog: {
     get: (): Promise<QueryLogEntry[]> =>
       ipcRenderer.invoke('queryLog:get'),
@@ -60,6 +68,8 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.invoke('queryLog:explain', entryId, connectionId, database, sql),
     clear: (): Promise<void> =>
       ipcRenderer.invoke('queryLog:clear'),
+    logExport: (payload: ExportLogPayload): Promise<void> =>
+      ipcRenderer.invoke('queryLog:logExport', payload),
     onEntry: (cb: (entry: QueryLogEntry) => void): (() => void) => {
       const listener = (_e: IpcRendererEvent, entry: QueryLogEntry) => cb(entry)
       ipcRenderer.on('queryLog:entry', listener)

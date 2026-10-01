@@ -49,7 +49,7 @@ export function computeGrade(
   plan?: QueryLogPlan,
   kind?: QueryLogKind
 ): QueryLogGrade {
-  if (kind === 'CONNECT' || kind === 'BEGIN' || kind === 'EXPLAIN') return '?'
+  if (kind === 'CONNECT' || kind === 'BEGIN' || kind === 'EXPLAIN' || kind === 'EXPORT') return '?'
   if (durationMs === null) return '?'
 
   if (plan) {

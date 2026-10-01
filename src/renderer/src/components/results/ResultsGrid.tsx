@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react'
-import { X, Copy, Check, ArrowRight, ExternalLink, Link2, KeyRound } from 'lucide-react'
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
+import { X, Copy, Check, ArrowRight, ExternalLink, Link2, KeyRound, ChevronRight, Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { QueryResult, DbType } from '@shared/types'
-import { quoteIdent, sqlLiteral } from '../../lib/sqlDialect'
+import { quoteIdent, sqlLiteral, formatDateTime } from '../../lib/sqlDialect'
 
 const ROW_H = 25
 const OVERSCAN = 20
@@ -26,6 +26,7 @@ interface Props {
   onOpenSql?: (sql: string) => void
   onFilterByValue?: (col: string, value: unknown) => void
   resolveReference?: ReferenceResolver
+  onExport?: (selectedRows: Record<string, unknown>[], columns: string[]) => void
 }
 
 // A row in another table that a foreign-key cell points to
@@ -47,12 +48,7 @@ const TYPE_COLORS: Record<ValType, string> = {
   null: '#858585', boolean: '#569cd6', number: '#b5cea8', date: '#c586c0', string: '#ce9178', json: '#4ec9b0'
 }
 
-function formatDate(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
-  return `${date} ${time}`
-}
+const formatDate = formatDateTime
 
 function detectType(val: unknown): ValType {
   if (val === null || val === undefined) return 'null'
@@ -676,7 +672,7 @@ function InlineEditCell({
 
 // ─── Main ──────────────────────────────────────────────────────────────────
 
-export default function ResultsGrid({ result, error, loading, editMode, pkCols = [], pendingEdits, onCellChange, onRevertCell, page = 0, totalRows, pageSize = 10000, onPageChange, selectable, tableName, dbType = 'mysql', onOpenSql, onFilterByValue, resolveReference }: Props) {
+export default function ResultsGrid({ result, error, loading, editMode, pkCols = [], pendingEdits, onCellChange, onRevertCell, page = 0, totalRows, pageSize = 10000, onPageChange, selectable, tableName, dbType = 'mysql', onOpenSql, onFilterByValue, resolveReference, onExport }: Props) {
   const { t } = useTranslation()
   const [activeCell, setActiveCell] = useState<CellInfo | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -687,6 +683,8 @@ export default function ResultsGrid({ result, error, loading, editMode, pkCols =
   const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set())
   const [anchorRow, setAnchorRow] = useState<number | null>(null)
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; col: string | null; value: unknown } | null>(null)
+  const [copySubOpen, setCopySubOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
 
   // Reset selection when result changes
   useEffect(() => { setSelectedRows(new Set()); setAnchorRow(null) }, [result])
@@ -707,6 +705,15 @@ export default function ResultsGrid({ result, error, loading, editMode, pkCols =
     function onDown() { setContextMenu(null) }
     window.addEventListener('mousedown', onDown)
     return () => window.removeEventListener('mousedown', onDown)
+  }, [contextMenu])
+
+  // Keep the menu inside the window once its real height is known
+  useLayoutEffect(() => {
+    setCopySubOpen(false)
+    const el = menuRef.current
+    if (!contextMenu || !el) return
+    const overflow = el.getBoundingClientRect().bottom - (window.innerHeight - 8)
+    if (overflow > 0) el.style.top = `${Math.max(8, contextMenu.y - overflow)}px`
   }, [contextMenu])
 
   function handleRowClick(i: number, e: React.MouseEvent) {
@@ -1058,6 +1065,7 @@ export default function ResultsGrid({ result, error, loading, editMode, pkCols =
 
       {contextMenu && selectable && (
         <div
+          ref={menuRef}
           className="fixed z-50 bg-vs-sidebar border border-vs-border rounded shadow-2xl py-1 min-w-[260px] text-xs"
           style={{ left: contextMenu.x, top: contextMenu.y }}
           onMouseDown={e => e.stopPropagation()}
@@ -1100,35 +1108,54 @@ export default function ResultsGrid({ result, error, loading, editMode, pkCols =
             </>
           )}
 
-          {/* Copy format actions */}
-          <button
-            onClick={() => { copyAsJson(); setContextMenu(null) }}
-            className="w-full text-left px-3 py-1.5 hover:bg-vs-hover flex items-center gap-2.5"
+          {/* Copy as ▸ submenu */}
+          <div
+            className="relative"
+            onMouseEnter={() => setCopySubOpen(true)}
+            onMouseLeave={() => setCopySubOpen(false)}
           >
-            <span className="text-vs-textDim font-mono text-[10px] w-8">{'{}'}</span>
-            {t('tableViewer.copyAsJson')}
-          </button>
-          <button
-            onClick={() => { copyAsSqlInsert(); setContextMenu(null) }}
-            className="w-full text-left px-3 py-1.5 hover:bg-vs-hover flex items-center gap-2.5"
-          >
-            <span className="text-vs-textDim font-mono text-[10px] w-8">SQL</span>
-            {t('tableViewer.copyAsSqlInsert')}
-          </button>
-          <button
-            onClick={() => { copyAsTsv(); setContextMenu(null) }}
-            className="w-full text-left px-3 py-1.5 hover:bg-vs-hover flex items-center gap-2.5"
-          >
-            <span className="text-vs-textDim font-mono text-[10px] w-8">TSV</span>
-            {t('tableViewer.copyAsTsv')}
-          </button>
-          <button
-            onClick={() => { copyAsMarkdown(); setContextMenu(null) }}
-            className="w-full text-left px-3 py-1.5 hover:bg-vs-hover flex items-center gap-2.5"
-          >
-            <span className="text-vs-textDim font-mono text-[10px] w-8">MD</span>
-            {t('tableViewer.copyAsMd')}
-          </button>
+            <button
+              onClick={() => setCopySubOpen((v) => !v)}
+              className={`w-full text-left px-3 py-1.5 flex items-center gap-2.5 ${copySubOpen ? 'bg-vs-hover' : 'hover:bg-vs-hover'}`}
+            >
+              <Copy size={11} className="text-vs-textDim w-8" />
+              {t('tableViewer.copyAs')}
+              <ChevronRight size={12} className="ml-auto text-vs-textDim" />
+            </button>
+            {copySubOpen && (
+              <div
+                className="absolute -top-1 z-50 bg-vs-sidebar border border-vs-border rounded shadow-2xl py-1 min-w-[180px]"
+                style={contextMenu.x + 260 + 190 > window.innerWidth ? { right: '100%' } : { left: '100%' }}
+              >
+                {([
+                  ['{}', 'fmtJson', copyAsJson],
+                  ['SQL', 'fmtSqlInsert', copyAsSqlInsert],
+                  ['TSV', 'fmtTsv', copyAsTsv],
+                  ['MD', 'fmtMarkdown', copyAsMarkdown],
+                ] as const).map(([icon, key, fn]) => (
+                  <button
+                    key={key}
+                    onClick={() => { fn(); setContextMenu(null) }}
+                    className="w-full text-left px-3 py-1.5 hover:bg-vs-hover flex items-center gap-2.5"
+                  >
+                    <span className="text-vs-textDim font-mono text-[10px] w-8">{icon}</span>
+                    {t(`tableViewer.${key}`)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Export to file */}
+          {onExport && result && (
+            <button
+              onClick={() => { onExport(getSelectedData(), result.columns); setContextMenu(null) }}
+              className="w-full text-left px-3 py-1.5 hover:bg-vs-hover flex items-center gap-2.5"
+            >
+              <Download size={11} className="text-vs-textDim w-8" />
+              {t('tableViewer.exportData')}
+            </button>
+          )}
 
           {/* Open in editor actions */}
           {onOpenSql && tableName && (

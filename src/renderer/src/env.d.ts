@@ -5,7 +5,7 @@ import type {
   TableInfo, ColumnInfo, QueryResult,
   IndexInfo, ForeignKeyInfo, ERDTableData,
   ScriptFile, ScriptVersion, ScriptStats, ScriptSuggestions, HistoryEntry, QueryLogEntry,
-  McpSafeMode, McpServerStatus,
+  McpSafeMode, McpServerStatus, ExportLogPayload,
 } from '@shared/types'
 
 declare global {
@@ -50,10 +50,16 @@ declare global {
       query: {
         execute: (connectionId: string, database: string | null, sql: string, sourceLabel?: string, scriptId?: string, skipLog?: boolean) => Promise<QueryResult>
       }
+      files: {
+        saveDialog: (defaultName: string, format: 'csv' | 'sql') => Promise<string | null>
+        write: (filePath: string, content: string, append: boolean) => Promise<void>
+        reveal: (filePath: string) => Promise<void>
+      }
       queryLog: {
         get: () => Promise<QueryLogEntry[]>
         explain: (entryId: number, connectionId: string, database: string | null, sql: string) => Promise<boolean>
         clear: () => Promise<void>
+        logExport: (payload: ExportLogPayload) => Promise<void>
         onEntry: (cb: (entry: QueryLogEntry) => void) => (() => void)
         onEntryUpdate: (cb: (entry: QueryLogEntry) => void) => (() => void)
       }

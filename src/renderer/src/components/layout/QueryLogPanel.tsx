@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { QueryLogEntry, QueryLogKind, QueryLogStatus, QueryLogGrade, QueryLogPlan } from '@shared/types'
+import type { QueryLogEntry, QueryLogKind, QueryLogStatus, QueryLogGrade, QueryLogPlan, ExportLogInfo } from '@shared/types'
+import { runExport } from '@renderer/lib/exportRunner'
+import { useToast } from '@renderer/context/ToastContext'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -48,6 +50,7 @@ const KIND_STYLE: Record<QueryLogKind, { bg: string; fg: string }> = {
   EXPLAIN: { bg: '#ffd70018', fg: '#ffd700' },
   BEGIN:   { bg: '#ffffff0a', fg: '#666' },
   CONNECT: { bg: '#ffffff0a', fg: '#666' },
+  EXPORT:  { bg: '#4fc1ff18', fg: '#4fc1ff' },
   OTHER:   { bg: '#ffffff0a', fg: '#666' },
 }
 
@@ -180,6 +183,76 @@ function PlanTimeline({ plan }: { plan: QueryLogPlan }) {
   )
 }
 
+// ─── Export details (EXPORT entries) ──────────────────────────────────────────
+
+const SCOPE_KEY: Record<ExportLogInfo['scope'], string> = {
+  selected: 'tableViewer.exportScopeSelected',
+  filter: 'tableViewer.exportScopeFilter',
+  table: 'tableViewer.exportScopeTable',
+}
+
+function ExportDetails({ entry, info }: { entry: QueryLogEntry; info: ExportLogInfo }) {
+  const { t } = useTranslation()
+  const { showToast } = useToast()
+  const [repeating, setRepeating] = useState<number | null>(null)
+  const canRepeat = info.repeatable && entry.connectionId !== null && repeating === null
+
+  async function repeat() {
+    if (!entry.connectionId) return
+    // Offer the original path; the user can keep it (overwrite) or pick a new one
+    const filePath = await window.api.files.saveDialog(info.filePath, info.format)
+    if (!filePath) return
+    setRepeating(0)
+    try {
+      const res = await runExport({
+        connectionId: entry.connectionId,
+        database: entry.database,
+        sql: entry.sql,
+        info: { format: info.format, scope: info.scope, table: info.table, dbType: info.dbType, repeatable: info.repeatable },
+      }, filePath, { onProgress: setRepeating })
+      showToast(t('tableViewer.exportDone', { count: res.rows.toLocaleString(), file: filePath.split(/[\\/]/).pop() ?? filePath }), {
+        action: { label: t('tableViewer.exportShowFile'), onClick: () => { void window.api.files.reveal(filePath) } },
+      })
+    } catch (e) {
+      showToast(t('tableViewer.exportFailed', { error: e instanceof Error ? e.message : String(e) }), { type: 'error' })
+    } finally {
+      setRepeating(null)
+    }
+  }
+
+  const btn = 'flex items-center gap-1.5 px-2.5 py-[3px] rounded text-[10px] font-medium transition-opacity disabled:opacity-40 shrink-0'
+
+  return (
+    <div className="px-3.5 py-2.5 shrink-0 flex flex-col gap-2" style={{ borderBottom: '1px solid #333' }}>
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="px-[5px] py-[1px] rounded text-[9px] font-bold tracking-wider shrink-0"
+          style={{ background: '#4fc1ff18', color: '#4fc1ff' }}>{info.format.toUpperCase()}</span>
+        <span className="text-[11px] shrink-0" style={{ color: '#d4d4d4' }}>{t(SCOPE_KEY[info.scope] as any)}</span>
+        <span className="text-[11px] shrink-0" style={{ color: '#555' }}>·</span>
+        <span className="text-[9px] uppercase tracking-wider shrink-0" style={{ color: '#555' }}>{t('queryLog.exportFile')}</span>
+        <span className="font-mono text-[11px] truncate min-w-0" style={{ color: '#9cdcfe' }} title={info.filePath}>{info.filePath}</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <button onClick={() => void window.api.files.reveal(info.filePath)} className={btn}
+          style={{ background: '#2d2d2d', border: '1px solid #444', color: '#d4d4d4' }}>
+          {t('queryLog.exportShowFile')}
+        </button>
+        <button onClick={() => void repeat()} disabled={!canRepeat} className={`${btn} text-white hover:opacity-80`}
+          style={{ background: '#0e7490' }}
+          title={info.repeatable ? undefined : t('queryLog.exportNotRepeatable')}>
+          {repeating !== null && (
+            <span className="w-[9px] h-[9px] rounded-full border-[1.5px] border-white border-t-transparent animate-spin" />
+          )}
+          {repeating !== null ? repeating.toLocaleString() : t('queryLog.exportRepeat')}
+        </button>
+        {!info.repeatable && (
+          <span className="text-[10px] truncate" style={{ color: '#858585' }}>{t('queryLog.exportNotRepeatable')}</span>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // ─── Query detail pane ────────────────────────────────────────────────────────
 
 function QueryDetail({
@@ -201,7 +274,7 @@ function QueryDetail({
 
   const canExplain = entry.connectionId !== null
     && !entry.plan
-    && !['EXPLAIN', 'CONNECT', 'BEGIN', 'OTHER'].includes(entry.kind ?? 'OTHER')
+    && !['EXPLAIN', 'CONNECT', 'BEGIN', 'EXPORT', 'OTHER'].includes(entry.kind ?? 'OTHER')
 
   const meta = [
     { label: t('queryLog.labelDuration'), value: fmtDur(entry.durationMs, t as (key: string, opts?: Record<string, unknown>) => string), color: entry.status === 'slow' ? '#e0af68' : '#d4d4d4', mono: true },
@@ -265,6 +338,8 @@ function QueryDetail({
           </div>
         ))}
       </div>
+
+      {entry.export && <ExportDetails entry={entry} info={entry.export} />}
 
       {/* SQL block */}
       <div className="relative flex-1 overflow-auto px-3.5 py-3" style={{ background: '#1e1e1e', borderBottom: '1px solid #333' }}>

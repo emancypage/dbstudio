@@ -7,6 +7,7 @@ import { registerSchemaHandlers } from './ipc/schema'
 import { registerQueryHandlers } from './ipc/query'
 import { registerScriptsHandlers } from './ipc/scripts'
 import { registerMcpHandlers } from './ipc/mcp'
+import { registerFilesHandlers } from './ipc/files'
 import { startMcpServer } from './mcp/server'
 import { setPushFn, setUpdateFn, getEntries, clearEntries } from './queryLog'
 import { startKeepalive } from './connections/keepalive'
@@ -138,6 +139,7 @@ app.whenReady().then(() => {
   registerQueryHandlers()
   registerScriptsHandlers()
   registerMcpHandlers()
+  registerFilesHandlers()
   startMcpServer(3742).catch((err) => console.error('[MCP] Failed to start on default port:', err))
   createWindow()
 

@@ -22,8 +22,22 @@ export function sqlLiteral(v: unknown, dbType: DbType = 'mysql'): string {
     return v ? '1' : '0'
   }
   if (typeof v === 'number') return String(v)
-  if (v instanceof Date) return `'${v.toISOString().slice(0, 19).replace('T', ' ')}'`
-  return `'${String(v).replace(/'/g, "''")}'`
+  // Drivers build Dates from DATETIME in local time, so format them back in local time
+  if (v instanceof Date) return `'${formatDateTime(v)}'`
+  if (v instanceof Uint8Array) {
+    const hex = Array.from(v, (b) => b.toString(16).padStart(2, '0')).join('')
+    return dbType === 'postgres' ? `'\\x${hex}'` : `X'${hex}'`
+  }
+  let s = typeof v === 'object' ? JSON.stringify(v) : String(v)
+  // MySQL treats backslash as an escape character inside string literals
+  if (dbType === 'mysql') s = s.replace(/\\/g, '\\\\')
+  return `'${s.replace(/'/g, "''")}'`
+}
+
+/** Local "YYYY-MM-DD HH:MM:SS" — same as what the grid displays. */
+export function formatDateTime(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
 /** Only MySQL supports `UPDATE ... LIMIT n`. */

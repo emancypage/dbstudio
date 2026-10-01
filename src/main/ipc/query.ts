@@ -5,7 +5,7 @@ import {
   logEntry, updateEntry, getEntries,
   isTx, trackTx, deriveKind, computeGrade, computeHints,
 } from '../queryLog'
-import type { QueryResult, QueryLogPlan } from '../../shared/types'
+import type { QueryResult, QueryLogPlan, ExportLogPayload } from '../../shared/types'
 
 const SLOW_MS = 1000
 
@@ -58,6 +58,17 @@ function parsePostgresExplain(rows: Record<string, unknown>[]): QueryLogPlan | n
 }
 
 export function registerQueryHandlers(): void {
+  // Exports run in the renderer (batched SELECTs with skipLog) and report one summary entry here
+  ipcMain.handle('queryLog:logExport', (_e, p: ExportLogPayload) => {
+    logEntry({
+      sql: p.sql, connectionId: p.connectionId, database: p.database,
+      durationMs: p.durationMs, error: p.error, rowCount: p.rowCount, ranAt: Date.now() - p.durationMs,
+      kind: 'EXPORT', status: p.status, sourceLabel: p.sourceLabel,
+      user: getConfig(p.connectionId)?.user ?? null, tx: false, grade: '?', hints: [],
+      export: p.export,
+    })
+  })
+
   ipcMain.handle(
     'query:execute',
     async (

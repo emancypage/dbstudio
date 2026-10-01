@@ -146,7 +146,29 @@ export interface ScriptSuggestions {
 
 export type QueryLogKind =
   | 'SELECT' | 'UPDATE' | 'INSERT' | 'DELETE'
-  | 'DDL' | 'EXPLAIN' | 'BEGIN' | 'CONNECT' | 'OTHER'
+  | 'DDL' | 'EXPLAIN' | 'BEGIN' | 'CONNECT' | 'EXPORT' | 'OTHER'
+
+// Everything needed to inspect and repeat a data export from the query log
+export interface ExportLogInfo {
+  format: 'csv' | 'sql'
+  scope: 'selected' | 'filter' | 'table'
+  filePath: string
+  table: string
+  dbType: DbType
+  repeatable: boolean   // false for selected rows of a table without a primary key
+}
+
+export interface ExportLogPayload {
+  connectionId: string
+  database: string | null
+  sql: string
+  sourceLabel: string
+  durationMs: number
+  rowCount: number | null
+  status: 'ok' | 'error' | 'cancelled'
+  error: string | null
+  export: ExportLogInfo
+}
 
 export type QueryLogStatus = 'ok' | 'slow' | 'error' | 'cancelled'
 
@@ -176,6 +198,7 @@ export interface QueryLogEntry {
   plan?: QueryLogPlan
   grade: QueryLogGrade
   hints: string[]
+  export?: ExportLogInfo
 }
 
 export interface AnonLog {
