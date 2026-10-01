@@ -59,7 +59,6 @@ function createWindow(): void {
     minWidth: 900,
     minHeight: 600,
     show: false,
-    autoHideMenuBar: true,
     backgroundColor: '#1e1e1e',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -67,6 +66,10 @@ function createWindow(): void {
       contextIsolation: true
     }
   })
+
+  // Keep the menu hidden for good: with autoHideMenuBar a lone Alt press pops it up.
+  // The menu itself stays, so its shortcuts (reload, DevTools, zoom) keep working.
+  mainWindow.setMenuBarVisibility(false)
 
   mainWindow.on('ready-to-show', () => {
     if (saved.maximized) mainWindow.maximize()
