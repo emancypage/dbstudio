@@ -119,8 +119,12 @@ function tableExists(d: DB, name: string): boolean {
   return !!d.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name)
 }
 
+function columnNames(d: DB, table: string): Set<string> {
+  return new Set((d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name))
+}
+
 function addMissingColumns(d: DB, table: string): void {
-  const have = new Set((d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name))
+  const have = columnNames(d, table)
   for (const [name, ddl] of QUERY_LOG_EXTRA_COLUMNS) {
     if (!have.has(name)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${ddl}`)
   }
@@ -134,8 +138,10 @@ function migrateQueryLog(d: DB): void {
     if (hasAnon) {
       addMissingColumns(d, 'anon_logs')
       if (hasLog) {
-        // Only pre-release dev builds created a separate query_log: fold its rows in,
-        // skipping editor runs that anon_logs already recorded
+        // Both tables exist when a pre-release dev build created query_log, or when an older
+        // app version recreated anon_logs after this migration. Fold query_log in, skipping
+        // editor runs that anon_logs already recorded.
+        const preRelease = !columnNames(d, 'query_log').has('origin')
         addMissingColumns(d, 'query_log')
         d.exec(`
           UPDATE anon_logs SET
@@ -158,7 +164,7 @@ function migrateQueryLog(d: DB): void {
         `)
         // A retention period picked in a pre-release build applied to that build's few rows;
         // don't let it purge the History rows merged in just now — let the default be re-decided
-        d.prepare("DELETE FROM app_settings WHERE key = 'queryLog.retentionDays'").run()
+        if (preRelease) d.prepare("DELETE FROM app_settings WHERE key = 'queryLog.retentionDays'").run()
       }
       d.exec('DROP INDEX IF EXISTS idx_al_ran_at; ALTER TABLE anon_logs RENAME TO query_log;')
     } else if (!hasLog) {
