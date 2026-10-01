@@ -443,22 +443,88 @@ function QueryDetail({
 
 // ─── Sparkline ────────────────────────────────────────────────────────────────
 
-function Sparkline({ entries }: { entries: QueryLogEntry[] }) {
+const SPARK_SIZE = 30
+
+function sparkColor(e: QueryLogEntry): string {
+  if (e.status === 'error' || e.status === 'cancelled') return STATUS_COLOR[e.status]
+  if (e.status === 'slow' || (e.durationMs ?? 0) > 1000) return STATUS_COLOR.slow
+  return STATUS_COLOR.ok
+}
+
+/** The last queries of the current view (period + filter + search); click a bar to select it. */
+function Sparkline({ entries, selectedId, onSelect }: {
+  entries: QueryLogEntry[]
+  selectedId: number | null
+  onSelect: (id: number) => void
+}) {
   const { t } = useTranslation()
-  const last = entries.slice(-20)
+  const tt = t as (key: string, opts?: Record<string, unknown>) => string
+  const [hover, setHover] = useState<{ entry: QueryLogEntry; x: number; y: number } | null>(null)
+  const last = entries.slice(-SPARK_SIZE)
   const maxDur = Math.max(...last.map((e) => e.durationMs ?? 0), 1)
+  if (last.length === 0) return null
+
   return (
-    <div className="flex items-end gap-px h-5 shrink-0">
-      {last.map((e, i) => {
-        const dur = e.durationMs ?? 0
-        const h = Math.max(2, (Math.log(dur + 1) / Math.log(maxDur + 1)) * 20)
-        const slow = dur > 1000
-        return (
-          <span key={i} title={fmtDur(e.durationMs, t as (key: string, opts?: Record<string, unknown>) => string)}
-            style={{ width: 3, height: h, borderRadius: 1, opacity: 0.8,
-              background: e.status === 'error' ? '#f48771' : slow ? '#e0af68' : '#4ec9b0' }} />
-        )
-      })}
+    <div className="flex items-center gap-1.5 shrink-0">
+      <span className="text-[9px] uppercase tracking-wider select-none cursor-help" style={{ color: '#555' }} title={t('queryLog.sparkHint')}>
+        {t('queryLog.sparkLabel', { n: last.length })}
+      </span>
+      <div className="flex items-end gap-px h-5" onMouseLeave={() => setHover(null)}>
+        {last.map((e) => {
+          const dur = e.durationMs ?? 0
+          const h = Math.max(2, (Math.log(dur + 1) / Math.log(maxDur + 1)) * 20)
+          const sel = e.id === selectedId
+          return (
+            // Full-height hit area so short bars are easy to hover and click
+            <span key={e.id}
+              onClick={() => onSelect(e.id)}
+              onMouseEnter={(ev) => {
+                const r = ev.currentTarget.getBoundingClientRect()
+                setHover({ entry: e, x: r.left + r.width / 2, y: r.bottom })
+              }}
+              className="flex items-end h-full cursor-pointer"
+              style={{ width: 4 }}>
+              <span style={{
+                width: '100%', height: h, borderRadius: 1,
+                background: sparkColor(e),
+                opacity: sel || hover?.entry.id === e.id ? 1 : 0.7,
+                outline: sel ? '1px solid #d4d4d4' : 'none', outlineOffset: 1,
+              }} />
+            </span>
+          )
+        })}
+      </div>
+
+      {hover && (
+        <div className="fixed z-50 pointer-events-none rounded shadow-2xl text-[10.5px] flex flex-col gap-1"
+          style={{
+            left: Math.min(Math.max(8, hover.x - 150), window.innerWidth - 308), top: hover.y + 6, width: 300,
+            background: '#252526', border: '1px solid #454545', padding: '7px 9px', fontFamily: 'var(--sans, sans-serif)',
+          }}>
+          <div className="flex items-center gap-1.5">
+            <KindChip kind={hover.entry.kind ?? 'OTHER'} />
+            <StatusBadge status={hover.entry.status ?? 'ok'} />
+            <span className="ml-auto font-mono" style={{ color: '#858585' }}>{fmtDateTime(hover.entry.ranAt)}</span>
+          </div>
+          <div className="flex items-center gap-3 font-mono" style={{ color: '#d4d4d4' }}>
+            <span><span style={{ color: '#666' }}>{t('queryLog.labelDuration')} </span>
+              <span style={{ color: sparkColor(hover.entry) }}>{fmtDur(hover.entry.durationMs, tt)}</span></span>
+            <span><span style={{ color: '#666' }}>{t('queryLog.labelRows')} </span>
+              {hover.entry.rowCount != null ? hover.entry.rowCount.toLocaleString() : '—'}</span>
+            {hover.entry.database && <span className="truncate" style={{ color: '#4ec9b0' }}>{hover.entry.database}</span>}
+          </div>
+          {hover.entry.sourceLabel && (
+            <div className="truncate" style={{ color: '#858585' }}>{t('queryLog.source')}: {hover.entry.sourceLabel}</div>
+          )}
+          <div className="font-mono truncate" style={{ color: '#c0c0c0' }}>
+            <SqlRowPreview sql={hover.entry.sql} kind={hover.entry.kind ?? 'OTHER'} />
+          </div>
+          {hover.entry.error && (
+            <div className="font-mono line-clamp-2 break-all" style={{ color: '#f48771' }}>{hover.entry.error.split('\n')[0]}</div>
+          )}
+          <div className="text-[9px]" style={{ color: '#555' }}>{t('queryLog.sparkClick')}</div>
+        </div>
+      )}
     </div>
   )
 }
@@ -638,6 +704,24 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
     await reload()
   }
 
+  function selectFromSparkline(id: number) {
+    const entry = entries.find((e) => e.id === id)
+    if (!entry) return
+    autoScrollRef.current = false
+    setSelectedId(id)
+    // Make sure the row is visible: expand its session, then scroll to it
+    setCollapsed((prev) => {
+      const key = entry.sessionId ?? 0
+      if (!prev.has(key)) return prev
+      const next = new Set(prev)
+      next.delete(key)
+      return next
+    })
+    requestAnimationFrame(() => {
+      listRef.current?.querySelector(`[data-log-id="${id}"]`)?.scrollIntoView({ block: 'center' })
+    })
+  }
+
   function toggleSession(id: number) {
     setCollapsed((prev) => {
       const next = new Set(prev)
@@ -769,7 +853,7 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
         </div>
 
         {/* sparkline */}
-        <Sparkline entries={entries} />
+        <Sparkline entries={entries} selectedId={selected?.id ?? null} onSelect={selectFromSparkline} />
 
         <div className="flex-1" />
 
@@ -861,7 +945,7 @@ export default function QueryLogPanel({ onOpenSql, onRunSql, onOpenScript }: {
                     </div>
                   )}
                   {!isCollapsed && (
-                    <div onClick={() => setSelectedId(e.id)}
+                    <div onClick={() => setSelectedId(e.id)} data-log-id={e.id}
                       className="grid cursor-pointer text-[11px]"
                       style={{
                         gridTemplateColumns: '68px 1fr',
