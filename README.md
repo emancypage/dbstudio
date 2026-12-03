@@ -55,15 +55,17 @@ Download the latest installer from the [Releases](https://github.com/maxsheva888
 
 | Platform | File |
 |---|---|
-| Windows | `dbstudio-x.x.x-setup.exe` |
+| Windows (x64) | `dbstudio-x.x.x-setup.exe` |
+| Ubuntu 24.04 (x64) | `dbstudio_x.x.x_amd64.deb` |
 
-Run the installer — DBStudio will be added to your Start Menu and Desktop.
+On Windows, run the installer. On Ubuntu, install the downloaded package with
+`sudo apt install ./dbstudio_x.x.x_amd64.deb`. Both files use the same release version.
 
 ---
 
 ## Build from Source
 
-**Requirements:** Node.js 20+, npm
+**Requirements:** Node.js 22.12+, npm
 
 ```bash
 git clone https://github.com/maxsheva888/dbstudio.git
@@ -77,7 +79,12 @@ npm run dev
 npm run package
 ```
 
-Output will be in the `dist/` directory.
+Output will be in the `dist/` directory. Run the packaging command on the platform
+you want to build for: Windows for the NSIS installer or Ubuntu for the DEB package.
+
+The GitHub workflow builds both installers. A push of a matching `vX.Y.Z` tag
+publishes them together, after both builds pass. A pull request or a manual
+workflow run builds artifacts without publishing a release.
 
 ---
 

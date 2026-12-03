@@ -27,3 +27,12 @@ nsis:
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
+linux:
+  icon: build/icon.png
+  category: Development
+  target:
+    - target: deb
+      arch:
+        - x64
+deb:
+  maintainer: Max Shevchenko <m.shevchenko@seerio.com>
