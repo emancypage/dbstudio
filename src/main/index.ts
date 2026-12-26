@@ -10,6 +10,7 @@ import { registerMcpHandlers } from './ipc/mcp'
 import { registerFilesHandlers } from './ipc/files'
 import { startMcpServer } from './mcp/server'
 import { setPushFn, setUpdateFn, startLogSession } from './queryLog'
+import { stopOpenSshTunnels } from './connections/openssh'
 import { startKeepalive } from './connections/keepalive'
 
 const isDev = process.env.NODE_ENV !== 'production'
@@ -149,6 +150,8 @@ app.whenReady().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
 })
+
+app.on('will-quit', stopOpenSshTunnels)
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

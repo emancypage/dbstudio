@@ -5,6 +5,7 @@ interface ConnectionsContextValue {
   connections: ConnectionConfig[]
   activeConnectionId: string | null
   openConnectionIds: string[]
+  connectingIds: string[]
   lostConnectionIds: string[]
   activeDatabases: string[]
   activeDatabase: string | null
@@ -36,6 +37,7 @@ export function ConnectionsProvider({ children }: { children: React.ReactNode })
   const [connections, setConnections] = useState<ConnectionConfig[]>([])
   const [activeConnectionId, setActiveConnectionId] = useState<string | null>(null)
   const [openConnectionIds, setOpenConnectionIds] = useState<string[]>([])
+  const [connectingIds, setConnectingIds] = useState<string[]>([])
   const [lostConnectionIds, setLostConnectionIds] = useState<string[]>([])
   const [databasesByConn, setDatabasesByConn] = useState<Record<string, string[]>>({})
   const [activeDatabase, setActiveDatabaseState] = useState<string | null>(null)
@@ -53,11 +55,6 @@ export function ConnectionsProvider({ children }: { children: React.ReactNode })
   const reload = useCallback(async () => {
     setConnections(await window.api.connections.list())
   }, [])
-
-  const saveConnection = useCallback(async (config: ConnectionConfig) => {
-    await window.api.connections.save(config)
-    await reload()
-  }, [reload])
 
   const deleteConnection = useCallback(async (id: string) => {
     await window.api.schema.disconnect(id).catch(() => {})
@@ -77,11 +74,16 @@ export function ConnectionsProvider({ children }: { children: React.ReactNode })
   // Opens a pool and loads its database list without making it active.
   // schema:connect is idempotent — safe to call if pool is already open.
   const openConnection = useCallback(async (id: string) => {
-    const dbs = await window.api.schema.connect(id)
-    setOpenConnectionIds((prev) => prev.includes(id) ? prev : [...prev, id])
-    setLostConnectionIds((prev) => prev.filter((x) => x !== id))
-    setConnDatabases(id, dbs)
-    return dbs
+    setConnectingIds((prev) => prev.includes(id) ? prev : [...prev, id])
+    try {
+      const dbs = await window.api.schema.connect(id)
+      setOpenConnectionIds((prev) => prev.includes(id) ? prev : [...prev, id])
+      setLostConnectionIds((prev) => prev.filter((x) => x !== id))
+      setConnDatabases(id, dbs)
+      return dbs
+    } finally {
+      setConnectingIds((prev) => prev.filter((x) => x !== id))
+    }
   }, [setConnDatabases])
 
   // Connects (or switches to) a connection without closing others.
@@ -108,6 +110,15 @@ export function ConnectionsProvider({ children }: { children: React.ReactNode })
       localStorage.removeItem(LS_ACTIVE_DBS)
     }
   }, [activeConnectionId, setConnDatabases])
+
+  const saveConnection = useCallback(async (config: ConnectionConfig) => {
+    await window.api.connections.save(config)
+    const previous = connections.find((c) => c.id === config.id)
+    if (previous && (previous.ssh?.authType === 'openssh' || config.ssh?.authType === 'openssh')) {
+      await disconnect(config.id)
+    }
+    await reload()
+  }, [connections, disconnect, reload])
 
   const reconnect = useCallback(async (id: string) => {
     setLostConnectionIds((prev) => prev.filter((x) => x !== id))
@@ -160,10 +171,10 @@ export function ConnectionsProvider({ children }: { children: React.ReactNode })
           setOpenConnectionIds(connectedIds)
         } else {
           // Fresh app start: pool is empty, reconnect to the active connection
-          const dbs = await window.api.schema.connect(savedId)
-          setOpenConnectionIds([savedId])
-          setConnDatabases(savedId, dbs)
-          localStorage.setItem(LS_ACTIVE_DBS, JSON.stringify(dbs))
+          const dbs = await openConnection(savedId)
+          if (localStorage.getItem(LS_ACTIVE_ID) === savedId) {
+            localStorage.setItem(LS_ACTIVE_DBS, JSON.stringify(dbs))
+          }
         }
       } catch {
         // IPC call failed or connection is temporarily unavailable.
@@ -176,7 +187,7 @@ export function ConnectionsProvider({ children }: { children: React.ReactNode })
 
   return (
     <ConnectionsContext.Provider value={{
-      connections, activeConnectionId, openConnectionIds, lostConnectionIds, activeDatabases, activeDatabase,
+      connections, activeConnectionId, openConnectionIds, connectingIds, lostConnectionIds, activeDatabases, activeDatabase,
       databasesByConn,
       reload, saveConnection, deleteConnection,
       connect, openConnection, activate, disconnect, reconnect, setActiveDatabase

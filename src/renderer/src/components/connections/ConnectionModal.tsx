@@ -50,6 +50,8 @@ export default function ConnectionModal({ initial, onSave, onClose }: Props) {
   const type = form.type ?? 'mysql'
   const isSQLite = type === 'sqlite'
   const hasSsh = !isSQLite
+  const isOpenSsh = hasSsh && sshEnabled && sshForm.authType === 'openssh'
+  const missingSshHost = isOpenSsh && !sshForm.host.trim()
 
   function set<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
     setForm((p) => ({ ...p, [key]: value }))
@@ -100,7 +102,9 @@ export default function ConnectionModal({ initial, onSave, onClose }: Props) {
 
   function buildConfig(): Omit<ConnectionConfig, 'id' | 'createdAt'> {
     const base = { ...form }
-    base.ssh = (sshEnabled && !isSQLite) ? { ...sshForm } : undefined
+    base.ssh = isOpenSsh
+      ? { authType: 'openssh', host: sshForm.host.trim(), port: 22, user: '' }
+      : sshEnabled && hasSsh ? { ...sshForm } : undefined
     return base
   }
 
@@ -113,7 +117,7 @@ export default function ConnectionModal({ initial, onSave, onClose }: Props) {
   }
 
   function canSave(): boolean {
-    if (!form.name.trim()) return false
+    if (!form.name.trim() || missingSshHost) return false
     if (isSQLite) return !!(form.filePath?.trim())
     return !!(form.host.trim() && form.user.trim())
   }
@@ -330,33 +334,49 @@ export default function ConnectionModal({ initial, onSave, onClose }: Props) {
                   </div>
                   {sshEnabled && (
                     <>
-                      <div className="flex gap-3">
-                        <Field label={t('connections.sshHost')} required className="flex-1">
-                          <input type="text" placeholder="bastion.example.com" value={sshForm.host} onChange={(e) => setSsh('host', e.target.value)} />
-                        </Field>
-                        <Field label={t('connections.sshPort')} className="w-20">
-                          <input type="number" value={sshForm.port} onChange={(e) => setSsh('port', Number(e.target.value))} />
-                        </Field>
-                      </div>
-                      <Field label={t('connections.sshUser')} required>
-                        <input type="text" placeholder="ubuntu" value={sshForm.user} onChange={(e) => setSsh('user', e.target.value)} />
-                      </Field>
                       <div className="flex flex-col gap-1">
                         <label className="text-xs text-vs-textDim">{t('connections.sshAuth')}</label>
                         <div className="flex gap-2">
-                          {(['password', 'key'] as const).map((authType) => (
+                          {([
+                            ['password', t('connections.sshPassword')],
+                            ['key', t('connections.sshKey')],
+                            ['openssh', 'OpenSSH (YubiKey)'],
+                          ] as const).map(([authType, label]) => (
                             <button key={authType} type="button" onClick={() => setSsh('authType', authType)}
                               className={`flex-1 py-1 text-xs rounded border transition-colors ${sshForm.authType === authType ? 'border-vs-statusBar bg-vs-statusBar/10 text-vs-text' : 'border-vs-border text-vs-textDim hover:border-vs-textDim'}`}>
-                              {authType === 'password' ? t('connections.sshPassword') : t('connections.sshKey')}
+                              {label}
                             </button>
                           ))}
                         </div>
                       </div>
-                      {sshForm.authType === 'password' ? (
+                      {isOpenSsh ? (
+                        <>
+                          <Field label={t('connections.openSshHost')} required>
+                            <input type="text" placeholder="my-bastion" value={sshForm.host} onChange={(e) => setSsh('host', e.target.value)} />
+                          </Field>
+                          <p className="text-xs text-vs-textDim">{t('connections.openSshHint')}</p>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex gap-3">
+                            <Field label={t('connections.sshHost')} required className="flex-1">
+                              <input type="text" placeholder="bastion.example.com" value={sshForm.host} onChange={(e) => setSsh('host', e.target.value)} />
+                            </Field>
+                            <Field label={t('connections.sshPort')} className="w-20">
+                              <input type="number" value={sshForm.port} onChange={(e) => setSsh('port', Number(e.target.value))} />
+                            </Field>
+                          </div>
+                          <Field label={t('connections.sshUser')} required>
+                            <input type="text" placeholder="ubuntu" value={sshForm.user} onChange={(e) => setSsh('user', e.target.value)} />
+                          </Field>
+                        </>
+                      )}
+                      {sshForm.authType === 'password' && (
                         <Field label={t('connections.sshPassword')}>
                           <input type="password" placeholder="••••••••" value={sshForm.password ?? ''} onChange={(e) => setSsh('password', e.target.value)} />
                         </Field>
-                      ) : (
+                      )}
+                      {sshForm.authType === 'key' && (
                         <>
                           <Field label={t('connections.sshKey')}>
                             <div className="flex gap-2">
@@ -388,17 +408,20 @@ export default function ConnectionModal({ initial, onSave, onClose }: Props) {
               {testState === 'loading' && <Loader2 size={13} className="animate-spin" />}
               {testState === 'ok' && <CheckCircle2 size={13} />}
               {testState === 'error' && <XCircle size={13} />}
-              <span>{testState === 'loading' ? t('connections.testing') : testMsg}</span>
+              <span role="status">{testState === 'loading' ? t('connections.testing') : testMsg}</span>
             </div>
           )}
         </div>
 
         {/* Footer */}
         <div className="flex items-center justify-between px-5 py-3 border-t border-vs-border shrink-0">
-          <button onClick={handleTest} disabled={testState === 'loading'}
+          <button onClick={handleTest} disabled={testState === 'loading' || missingSshHost}
             className="px-3 py-1.5 text-xs bg-vs-input hover:bg-vs-hover text-vs-text rounded disabled:opacity-50 transition-colors">
             {testState === 'loading' ? t('connections.testing') : t('connections.testConnection')}
           </button>
+          {testState === 'loading' && isOpenSsh && (
+            <span role="status" className="text-xs text-vs-text px-2">{t('connections.touchKey')}</span>
+          )}
           <div className="flex gap-2">
             <button onClick={onClose} className="px-3 py-1.5 text-xs text-vs-textDim hover:text-vs-text transition-colors">{t('common.cancel')}</button>
             <button onClick={handleSave} disabled={saving || !canSave()}

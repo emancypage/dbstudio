@@ -1,14 +1,28 @@
 import { Client, type ConnectConfig } from 'ssh2'
 import * as net from 'net'
 import { readFileSync } from 'fs'
+import { openSystemTunnel } from './openssh'
 import type { SSHConfig } from '../../shared/types'
 
 export class SSHTunnel {
   private client: Client | null = null
   private server: net.Server | null = null
+  private stopOpenSsh?: () => Promise<void>
   public localPort = 0
 
+  constructor(private readonly onExit?: () => void) {}
+
   async open(sshConfig: SSHConfig, dbHost: string, dbPort: number): Promise<number> {
+    if (sshConfig.authType === 'openssh') {
+      const tunnel = await openSystemTunnel(sshConfig.host, dbHost, dbPort, () => {
+        if (this.stopOpenSsh) this.onExit?.()
+        this.stopOpenSsh = undefined
+        this.localPort = 0
+      })
+      this.stopOpenSsh = tunnel.close
+      this.localPort = tunnel.port
+      return tunnel.port
+    }
     return new Promise((resolve, reject) => {
       const client = new Client()
       this.client = client
@@ -58,6 +72,9 @@ export class SSHTunnel {
   }
 
   async close(): Promise<void> {
+    const stop = this.stopOpenSsh
+    this.stopOpenSsh = undefined
+    await stop?.()
     await new Promise<void>((resolve) => {
       if (this.server) { this.server.close(() => resolve()) }
       else resolve()

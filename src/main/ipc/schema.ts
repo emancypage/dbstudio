@@ -11,11 +11,16 @@ function findConfig(connectionId: string) {
 }
 
 export function registerSchemaHandlers(): void {
-  ipcMain.handle('schema:connect', async (_e, connectionId: string) => {
+  ipcMain.handle('schema:connect', async (event, connectionId: string) => {
     const config = findConfig(connectionId)
-    await openConnection(config)
+    await openConnection(config, () => {
+      if (!event.sender.isDestroyed()) event.sender.send('connection:lost', connectionId)
+    })
     const ranAt = Date.now()
-    const databases = await getAdapter(connectionId).getDatabases()
+    const databases = await getAdapter(connectionId).getDatabases().catch(async (err) => {
+      if (config.ssh?.authType === 'openssh') await closeConnection(connectionId)
+      throw err
+    })
     logEntry({ sql: 'SHOW DATABASES', connectionId, database: null, durationMs: Date.now() - ranAt, error: null, rowCount: databases.length, ranAt, kind: 'CONNECT', status: 'ok', sourceLabel: 'system', user: null, tx: false, grade: '?', hints: [], origin: 'system' })
     return databases
   })

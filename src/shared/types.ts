@@ -4,7 +4,7 @@ export interface SSHConfig {
   host: string
   port: number
   user: string
-  authType: 'password' | 'key'
+  authType: 'password' | 'key' | 'openssh'
   password?: string
   keyPath?: string
   passphrase?: string

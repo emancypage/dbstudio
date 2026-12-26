@@ -61,6 +61,30 @@ Run the installer — DBStudio will be added to your Start Menu and Desktop.
 
 ---
 
+## Connect with a YubiKey
+
+Use a system OpenSSH client with support for your security key.
+
+1. Configure a host alias in your SSH configuration. Set the SSH user, port and identity file there.
+   Use an alias without port forwarding rules.
+2. Verify the server host key in a terminal before you connect. DBStudio rejects unknown host keys.
+3. Enter the database host and port as seen from the SSH server.
+4. Enable **SSH tunnel** and select **OpenSSH (YubiKey)**.
+5. Enter the alias and select **Test connection**. Touch the key when it flashes.
+6. Save the connection. When you connect, touch the key again if prompted.
+
+OpenSSH handles the key and any PIN prompt. If the key requires a PIN, configure an SSH prompt program for desktop sessions.
+DBStudio opens a separate tunnel for each connection and closes it when you disconnect.
+
+<details>
+<summary>Example connection settings</summary>
+
+![OpenSSH connection with a security key](images/openssh.png)
+
+</details>
+
+---
+
 ## Build from Source
 
 **Requirements:** Node.js 20+, npm

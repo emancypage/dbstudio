@@ -7,6 +7,7 @@
     "dev": "node scripts/dev.js",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
+    "test:openssh": "esbuild test/openssh.test.ts --bundle --platform=node --packages=external --outfile=node_modules/.cache/openssh.test.cjs && node node_modules/.cache/openssh.test.cjs",
     "package": "electron-vite build && electron-builder",
     "release": "electron-vite build && electron-builder --publish always",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
@@ -43,6 +44,7 @@
     "electron": "^31.7.7",
     "electron-builder": "^25.1.7",
     "electron-vite": "^2.3.0",
+    "esbuild": "^0.21.5",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.15",
     "typescript": "^5.6.3"

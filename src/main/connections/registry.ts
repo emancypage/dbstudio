@@ -9,41 +9,59 @@ interface Entry {
 }
 
 const registry = new Map<string, Entry>()
+const opening = new Map<string, Promise<void>>()
 
-export async function openConnection(config: ConnectionConfig): Promise<void> {
+export async function openConnection(config: ConnectionConfig, onLost?: () => void): Promise<void> {
   if (registry.has(config.id)) return
+  const pending = opening.get(config.id)
+  if (pending) return pending
+  const request = createConnection(config, onLost).finally(() => opening.delete(config.id))
+  opening.set(config.id, request)
+  return request
+}
 
+async function createConnection(config: ConnectionConfig, onLost?: () => void): Promise<void> {
   const type = config.type ?? 'mysql'
   let tunnelPort: number | undefined
   let tunnel: SSHTunnel | undefined
 
   if (config.ssh && (type === 'mysql' || type === 'postgres')) {
     const { SSHTunnel } = await import('./ssh-tunnel')
-    tunnel = new SSHTunnel()
+    tunnel = new SSHTunnel(() => {
+      if (registry.get(config.id)?.tunnel !== tunnel) return
+      void closeConnection(config.id)
+      onLost?.()
+    })
     tunnelPort = await tunnel.open(config.ssh, config.host, config.port)
   }
 
-  let adapter: DatabaseAdapter
-  if (type === 'postgres') {
-    const { PostgresAdapter } = await import('./postgres-adapter')
-    adapter = new PostgresAdapter(config, tunnelPort)
-  } else if (type === 'sqlite') {
-    const { SQLiteAdapter } = await import('./sqlite-adapter')
-    adapter = new SQLiteAdapter(config)
-  } else {
-    const { MySQLAdapter } = await import('./mysql-adapter')
-    adapter = new MySQLAdapter(config, tunnelPort)
-  }
+  try {
+    let adapter: DatabaseAdapter
+    if (type === 'postgres') {
+      const { PostgresAdapter } = await import('./postgres-adapter')
+      adapter = new PostgresAdapter(config, tunnelPort)
+    } else if (type === 'sqlite') {
+      const { SQLiteAdapter } = await import('./sqlite-adapter')
+      adapter = new SQLiteAdapter(config)
+    } else {
+      const { MySQLAdapter } = await import('./mysql-adapter')
+      adapter = new MySQLAdapter(config, tunnelPort)
+    }
 
-  registry.set(config.id, { adapter, tunnel, config })
+    if (tunnel && !tunnel.localPort) throw new Error('SSH tunnel closed while connecting')
+    registry.set(config.id, { adapter, tunnel, config })
+  } catch (error) {
+    await tunnel?.close()
+    throw error
+  }
 }
 
 export async function closeConnection(id: string): Promise<void> {
   const entry = registry.get(id)
   if (!entry) return
+  registry.delete(id)
   await entry.adapter.close().catch(() => {})
   await entry.tunnel?.close().catch(() => {})
-  registry.delete(id)
 }
 
 export function getAdapter(id: string): DatabaseAdapter {

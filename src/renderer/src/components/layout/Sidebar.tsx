@@ -86,11 +86,12 @@ function SshBadge() {
 // ─── Hover action button ──────────────────────────────────────────────────────
 
 function HoverBtn({
-  title, onClick, danger, alwaysVisible, activeColor, children,
+  title, onClick, danger, disabled, alwaysVisible, activeColor, children,
 }: {
   title: string
   onClick: (e: React.MouseEvent) => void
   danger?: boolean
+  disabled?: boolean
   alwaysVisible?: boolean
   activeColor?: string
   children: React.ReactNode
@@ -101,6 +102,8 @@ function HoverBtn({
   return (
     <button
       title={title}
+      disabled={disabled}
+      className="disabled:opacity-40"
       onClick={(e) => { e.stopPropagation(); onClick(e) }}
       onMouseEnter={() => setHov(true)}
       onMouseLeave={() => setHov(false)}
@@ -108,7 +111,7 @@ function HoverBtn({
         width: 22, height: 22, border: 'none',
         background: hov ? 'var(--g-3a3a3a)' : 'transparent',
         color: hov ? hoverColor : (alwaysVisible ? baseColor : 'var(--g-858585)'),
-        cursor: 'pointer', borderRadius: 3,
+        cursor: disabled ? 'default' : 'pointer', borderRadius: 3,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         transition: 'background .1s, color .1s',
       }}
@@ -249,6 +252,10 @@ function ConnCard({
         )}
       </div>
 
+      {connecting && conn.ssh?.authType === 'openssh' && (
+        <div role="status" className="mt-1 text-xs text-vs-text">{t('connections.touchKey')}</div>
+      )}
+
       {/* Always-visible connect/disconnect button + edit/delete */}
       <div style={{ position: 'absolute', right: 5, top: 5, display: 'flex', gap: 1 }}>
         {connecting ? (
@@ -273,12 +280,12 @@ function ConnCard({
             </svg>
           </HoverBtn>
         )}
-        <HoverBtn title={t('common.edit')} onClick={onEdit}>
+        <HoverBtn title={t('common.edit')} onClick={onEdit} disabled={connecting}>
           <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
             <path d="M7 2 L10 5 L4 11 L1 11 L1 8 Z" stroke="currentColor" strokeWidth="1.2" fill="none" strokeLinejoin="round" />
           </svg>
         </HoverBtn>
-        <HoverBtn title={t('common.delete')} onClick={onDelete} danger>
+        <HoverBtn title={t('common.delete')} onClick={onDelete} disabled={connecting} danger>
           <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
             <path d="M2 3 H10 M5 1.5 H7 M3.5 3 L4 10 H8 L8.5 3" stroke="currentColor" strokeWidth="1.2" fill="none" strokeLinecap="round" />
           </svg>
@@ -351,10 +358,9 @@ function ConnectionsPanel({
   onTableSelect?: (connectionId: string, database: string, table: string) => void
 }) {
   const { t } = useTranslation()
-  const { connections, activeConnectionId, openConnectionIds, lostConnectionIds, databasesByConn, deleteConnection, connect, openConnection, disconnect, reconnect } = useConnections()
+  const { connections, activeConnectionId, openConnectionIds, connectingIds, lostConnectionIds, databasesByConn, deleteConnection, connect, openConnection, disconnect, reconnect } = useConnections()
   const { showToast } = useToast()
   const { theme } = useSettings()
-  const [connecting, setConnecting] = useState<string | null>(null)
   // Session-only: after restart only the active connection is expanded
   const [expandedIds, setExpandedIds] = useState<string[]>([])
   const { tags } = useTags()
@@ -409,13 +415,13 @@ function ConnectionsPanel({
   }
 
   async function handleConnect(conn: ConnectionConfig) {
-    if (activeConnectionId === conn.id && !lostConnectionIds.includes(conn.id)) return
-    setConnecting(conn.id)
+    if (connectingIds.includes(conn.id)) return
+    if (activeConnectionId === conn.id && openConnectionIds.includes(conn.id)) return
     try {
       lostConnectionIds.includes(conn.id) ? await reconnect(conn.id) : await connect(conn.id)
     } catch (err) {
       notifyConnectError(conn, err)
-    } finally { setConnecting(null) }
+    }
   }
 
   async function handleToggleExpand(conn: ConnectionConfig) {
@@ -427,14 +433,13 @@ function ConnectionsPanel({
     // Expanding a connection that isn't open yet opens it in the background,
     // without making it the active one.
     const needsOpen = !openConnectionIds.includes(conn.id) || !databasesByConn[conn.id]
-    if (!needsOpen) return
-    setConnecting(conn.id)
+    if (!needsOpen || connectingIds.includes(conn.id)) return
     try {
       await openConnection(conn.id)
     } catch (err) {
       setExpandedIds((prev) => prev.filter((id) => id !== conn.id))
       notifyConnectError(conn, err)
-    } finally { setConnecting(null) }
+    }
   }
 
   async function handleDisconnect(e: React.MouseEvent, id: string) {
@@ -508,7 +513,7 @@ function ConnectionsPanel({
         conn={c}
         active={isActive}
         connected={openConnectionIds.includes(c.id)}
-        connecting={connecting === c.id}
+        connecting={connectingIds.includes(c.id)}
         lost={lostConnectionIds.includes(c.id)}
         expanded={expandedIds.includes(c.id)}
         hasSchema={!!databasesByConn[c.id]}
